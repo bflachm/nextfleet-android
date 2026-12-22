@@ -2,6 +2,11 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.7 – 2026-12-22
+
+- Tanken: Gesamtpreis oder Preis pro Liter eingeben, das andere Feld wird berechnet.
+- Kategorie und Zweck lassen sich schon beim Antritt der Fahrt angeben.
+
 ## 1.0.0-beta.6 – 2026-12-22
 
 - «Aktuellen Standort einsetzen» ist bei Tankstelle, Ladestation und Ziel sofort sichtbar, nicht

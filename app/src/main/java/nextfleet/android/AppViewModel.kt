@@ -106,9 +106,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(vehicle: Vehicle) = repository.update { it.copy(selected = vehicle.uuid) }
 
-    fun startTrip(vehicle: Vehicle, odo: Long, started: Moment, from: String) = repository.update { state ->
+    fun startTrip(vehicle: Vehicle, trip: OpenTrip) = repository.update { state ->
         if (state.openTrips.any { it.vehicleUuid == vehicle.uuid }) state
-        else state.copy(openTrips = state.openTrips + OpenTrip(vehicle.uuid, odo, started, from))
+        else state.copy(openTrips = state.openTrips + trip)
     }
 
     fun discardTrip(trip: OpenTrip) = repository.update { it.copy(openTrips = it.openTrips - trip) }
@@ -121,8 +121,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         send(entry, "Fahrt")
     }
 
-    fun fillUp(vehicle: Vehicle, odo: Long, energy: String, amount: Long, totalCents: Long, fullTank: Boolean, station: String, filled: Moment) {
-        val entry = Entries.fillUp(vehicle, odo, energy, amount, totalCents, fullTank, station, filled)
+    fun fillUp(vehicle: Vehicle, odo: Long, energy: String, amount: Long, totalCents: Long, unitPrice: Long?, fullTank: Boolean, station: String, filled: Moment) {
+        val entry = Entries.fillUp(vehicle, odo, energy, amount, totalCents, unitPrice, fullTank, station, filled)
         repository.enqueue(entry, odo)
         send(entry, "Tankstopp")
     }

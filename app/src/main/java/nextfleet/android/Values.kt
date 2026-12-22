@@ -2,6 +2,7 @@ package nextfleet.android
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 
 /** Umrechnung zwischen dem, was man tippt, und den Ganzzahlen der API. */
@@ -40,10 +41,24 @@ object Values {
     fun showAmount(thousandths: Long, unit: String): String =
         decimal(BigDecimal.valueOf(thousandths, 3), 2, 3) + " " + unit
 
-    /** Preis pro Einheit, nur zur Kontrolle; gespeichert wird, was der Server ableitet. */
-    fun unitPrice(cents: Long, thousandths: Long, currency: String?, unit: String): String {
-        val price = BigDecimal(cents).multiply(BigDecimal.TEN).divide(BigDecimal(thousandths), 3, RoundingMode.HALF_UP)
-        return listOfNotNull(decimal(price, 3), currency).joinToString(" ") + "/" + unit
+    /** Preis pro Einheit in Tausendsteln der Währung (Zehntelrappen), gerundet wie auf dem Server. */
+    fun unitPrice(cents: Long, amount: Long): Long =
+        BigDecimal(cents).movePointRight(4).divide(BigDecimal(amount), 0, RoundingMode.HALF_UP).toLong()
+
+    /** Gesamtpreis in Hundertsteln; `null`, wenn er grösser ist, als der Server annimmt. */
+    fun total(unitPrice: Long, amount: Long): Long? =
+        (BigDecimal(unitPrice) * BigDecimal(amount)).movePointLeft(4).setScale(0, RoundingMode.HALF_UP)
+            .takeIf { it <= MAX_DECIMAL.movePointRight(2) }?.toLong()
+
+    /** Eine berechnete Zahl so, wie man sie auch selbst eintippen könnte. */
+    fun typed(value: Long, digits: Int): String =
+        BigDecimal.valueOf(value, digits).toPlainString().replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
+
+    fun unitName(unit: String?) = when (unit) {
+        "l" -> "Liter"
+        "gal" -> "Gallone"
+        null -> "Einheit"
+        else -> unit
     }
 
     private fun decimal(value: BigDecimal, min: Int, max: Int = min): String =

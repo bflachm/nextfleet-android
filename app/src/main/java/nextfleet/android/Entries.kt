@@ -28,7 +28,7 @@ object Entries {
     }
 
     fun fillUp(
-        vehicle: Vehicle, odo: Long, energy: String, amount: Long, totalCents: Long,
+        vehicle: Vehicle, odo: Long, energy: String, amount: Long, totalCents: Long, unitPrice: Long?,
         fullTank: Boolean, station: String, filled: Moment,
     ): Pending = pending(
         "energy", vehicle,
@@ -39,6 +39,8 @@ object Entries {
         put("energy", energy)
         put("amount", amount)
         put("total", totalCents)
+        // Nur ein eingetippter; sonst leitet der Server ihn aus dem Gesamtpreis ab.
+        unitPrice?.let { put("unit_price", it) }
         put("odo", odo)
         put("full_tank", fullTank)
         text("station", station)

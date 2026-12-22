@@ -126,7 +126,7 @@ fun AppScreen(model: AppViewModel, openBrowser: (String) -> Unit) {
                     key(vehicle.uuid, tab, open) {
                         when {
                             tab == 1 -> FillUpForm(vehicle, open, model)
-                            open == null -> StartForm(vehicle, model)
+                            open == null -> StartForm(vehicle, state.lastCategory, model)
                             else -> EndForm(vehicle, open, state.lastCategory, model)
                         }
                     }
@@ -238,17 +238,21 @@ private fun vehicleLabel(vehicle: Vehicle) =
     listOfNotNull(vehicle.title, vehicle.plate?.takeIf { it.isNotBlank() && it != vehicle.title }).joinToString(" · ")
 
 @Composable
-private fun StartForm(vehicle: Vehicle, model: AppViewModel) = FormCard("Fahrt antreten") {
+private fun StartForm(vehicle: Vehicle, lastCategory: String?, model: AppViewModel) = FormCard("Fahrt antreten") {
     var odo by rememberSaveable { mutableStateOf(vehicle.odo_value?.toString().orEmpty()) }
     var at by rememberSaveable { mutableStateOf<Long?>(null) }
     var from by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(lastCategory) }
+    var purpose by rememberSaveable { mutableStateOf("") }
     var locating by remember { mutableStateOf(false) }
     val value = Values.counter(odo)
     CounterField("Kilometerstand bei Antritt", odo, { odo = it }, vehicle, vehicle.odo_value)
     AddressField("Von (optional)", from, true, model, locating, { locating = it }) { from = it }
     MomentField("Antritt", at) { at = it }
+    Choice(Values.CATEGORIES, category) { category = it }
+    PlainField("Zweck (optional)", purpose) { purpose = it }
     Button(
-        { model.startTrip(vehicle, value!!, moment(at), from) },
+        { model.startTrip(vehicle, OpenTrip(vehicle.uuid, value!!, moment(at), from, category, purpose)) },
         Modifier.fillMaxWidth(), enabled = value != null && !inFuture(at) && !locating,
     ) {
         Text(if (locating) "Startort wird ermittelt …" else "Fahrt starten")
@@ -260,11 +264,11 @@ private fun StartForm(vehicle: Vehicle, model: AppViewModel) = FormCard("Fahrt a
 private fun EndForm(vehicle: Vehicle, trip: OpenTrip, lastCategory: String?, model: AppViewModel) = FormCard("Fahrt beenden") {
     var odo by rememberSaveable { mutableStateOf("") }
     var at by rememberSaveable { mutableStateOf<Long?>(null) }
-    var category by rememberSaveable { mutableStateOf(lastCategory) }
+    var category by rememberSaveable { mutableStateOf(trip.category ?: lastCategory) }
     var from by rememberSaveable { mutableStateOf(trip.from) }
     var locating by remember { mutableStateOf(false) }
     var to by rememberSaveable { mutableStateOf("") }
-    var purpose by rememberSaveable { mutableStateOf("") }
+    var purpose by rememberSaveable { mutableStateOf(trip.purpose) }
     var discard by remember { mutableStateOf(false) }
     val value = Values.counter(odo)
     val tooLow = value != null && value < trip.startOdo
@@ -300,23 +304,33 @@ private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) =
         var energy by rememberSaveable { mutableStateOf(energies.singleOrNull()) }
         var odo by rememberSaveable { mutableStateOf("") }
         var amount by rememberSaveable { mutableStateOf("") }
-        var total by rememberSaveable { mutableStateOf("") }
+        // Der eine eingetippte Preis; der andere folgt aus ihm und der Menge.
+        var price by rememberSaveable { mutableStateOf("") }
+        var perUnit by rememberSaveable { mutableStateOf(false) }
         var full by rememberSaveable { mutableStateOf(true) }
         var station by rememberSaveable { mutableStateOf("") }
         var locating by remember { mutableStateOf(false) }
         var at by rememberSaveable { mutableStateOf<Long?>(null) }
         val odoValue = Values.counter(odo)
         val amountValue = Values.thousandths(amount)
-        val totalValue = Values.cents(total)
+        val unitPriceValue = if (perUnit) Values.thousandths(price)
+        else Values.cents(price)?.let { cents -> amountValue?.let { Values.unitPrice(cents, it) } }
+        val totalValue = if (perUnit) unitPriceValue?.let { each -> amountValue?.let { Values.total(each, it) } }
+        else Values.cents(price)
         val unit = energy?.let { Values.amountUnit(vehicle, it) }
 
         CounterField("Kilometerstand", odo, { odo = it }, vehicle, listOfNotNull(vehicle.odo_value, trip?.startOdo).maxOrNull())
         if (energies.size > 1) Choice(energies.map { it to Values.energyName(it) }, energy) { energy = it }
         DecimalField(if (energy == "electric") "Geladene Menge" else "Getankte Menge", amount, unit, amount.isNotBlank() && amountValue == null) { amount = it }
+        val hint = if (price.isBlank()) null else if (amountValue == null) "Wird mit der Menge berechnet" else "Berechnet"
         DecimalField(
-            "Gesamtpreis", total, vehicle.currency, total.isNotBlank() && totalValue == null,
-            if (amountValue != null && totalValue != null && unit != null) "Entspricht " + Values.unitPrice(totalValue, amountValue, vehicle.currency, unit) else null,
-        ) { total = it }
+            "Gesamtpreis", if (perUnit) totalValue?.let { Values.typed(it, 2) }.orEmpty() else price, vehicle.currency,
+            !perUnit && price.isNotBlank() && totalValue == null, hint.takeIf { perUnit },
+        ) { price = it; perUnit = false }
+        DecimalField(
+            "Preis pro " + Values.unitName(unit), if (perUnit) price else unitPriceValue?.let { Values.typed(it, 3) }.orEmpty(), vehicle.currency,
+            perUnit && price.isNotBlank() && unitPriceValue == null, hint.takeIf { !perUnit },
+        ) { price = it; perUnit = true }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (energy == "electric") "Vollgeladen" else "Vollgetankt", Modifier.weight(1f))
             Switch(full, { full = it })
@@ -331,7 +345,7 @@ private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) =
         MomentField("Zeitpunkt", at) { at = it }
         Button(
             {
-                model.fillUp(vehicle, odoValue!!, energy!!, amountValue!!, totalValue!!, full, station, moment(at))
+                model.fillUp(vehicle, odoValue!!, energy!!, amountValue!!, totalValue!!, unitPriceValue.takeIf { perUnit }, full, station, moment(at))
                 round++
             },
             Modifier.fillMaxWidth(),

@@ -127,12 +127,24 @@ class NextFleetTest {
     }
 
     @Test fun `Tankstopp entspricht der API`() {
-        val body = Entries.fillUp(golf, 1020, "petrol", 42_350, 7990, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
+        val body = Entries.fillUp(golf, 1020, "petrol", 42_350, 7990, null, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
         assertEquals(42_350L, body["amount"]!!.jsonPrimitive.long)
         assertEquals(7990L, body["total"]!!.jsonPrimitive.long)
         assertEquals(1020L, body["odo"]!!.jsonPrimitive.long)
         assertEquals("l", body["units"]!!.jsonObject["volume_unit"]!!.jsonPrimitive.content)
         assertFalse("station" in body)
+        assertFalse("unit_price" in body)
+        val typed = Entries.fillUp(golf, 1020, "petrol", 42_350, 7992, 1887, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
+        assertEquals(1887L, typed["unit_price"]!!.jsonPrimitive.long)
+        assertEquals(7992L, typed["total"]!!.jsonPrimitive.long)
+    }
+
+    @Test fun preise() {
+        assertEquals(1887L, Values.unitPrice(7990, 42_350)) // 79.90 / 42.35 = 1.88666
+        assertEquals(7991L, Values.total(1887, 42_350)) // 1.887 * 42.35 = 79.914
+        assertNull(Values.total(1_000_000_000_000, 1_000_000_000_000))
+        assertEquals(1887L, Values.thousandths(Values.typed(1887, 3)))
+        assertEquals(5L, Values.cents(Values.typed(5, 2)))
     }
 
     @Test fun `ohne Server bleibt der Eintrag und geht mit derselben uuid erneut`() = runBlocking {

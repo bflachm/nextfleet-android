@@ -48,7 +48,14 @@ data class Moment(val at: Long, val zone: String) {
 
 /** Eine angetretene Fahrt. Die API kennt nur beendete, deshalb bleibt sie bis zum Ende lokal. */
 @Serializable
-data class OpenTrip(val vehicleUuid: String, val startOdo: Long, val started: Moment, val from: String = "")
+data class OpenTrip(
+    val vehicleUuid: String,
+    val startOdo: Long,
+    val started: Moment,
+    val from: String = "",
+    val category: String? = null,
+    val purpose: String = "",
+)
 
 /** Ein Eintrag, den der Server noch nicht bestätigt hat. */
 @Serializable
