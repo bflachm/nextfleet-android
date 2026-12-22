@@ -1,0 +1,2 @@
+* Gesamtpreis oder Preis pro Liter eingeben, das andere wird berechnet
+* Kategorie und Zweck schon beim Antritt der Fahrt

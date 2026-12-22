@@ -1,0 +1,2 @@
+* Enter the total or the unit price, the other is calculated
+* Category and purpose can be set when starting a trip

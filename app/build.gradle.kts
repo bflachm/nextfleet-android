@@ -10,12 +10,12 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "nextfleet.android"
+        applicationId = "io.github.bflachm.nextfleet"
         minSdk = 26
         targetSdk = 36
         // versionCode steigt mit jeder weitergegebenen APK, sonst lehnt Android das Update ab.
-        versionCode = 7
-        versionName = "1.0.0-beta.7"
+        versionCode = 8
+        versionName = "1.0.0-beta.8"
     }
     buildTypes {
         release {
@@ -23,6 +23,11 @@ android {
             // zum direkten Installieren. Für den Play Store braucht es einen eigenen Schlüssel.
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+    // Google verschlüsselt diese Liste für den Play Store; F-Droid lehnt unlesbare Blöcke ab.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildFeatures {
         compose = true

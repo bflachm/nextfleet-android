@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Beat
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package nextfleet.android
 
 import android.Manifest

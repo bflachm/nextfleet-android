@@ -1,0 +1,15 @@
+Log trips and fuel stops on the road and send them to the NextFleet app on your own Nextcloud.
+
+<b>Requires</b> a Nextcloud with the NextFleet app 1.0 or later and at least one vehicle you may log entries for. The user interface is in German only for now.
+
+<b>Features</b>
+* Log a trip with odometer readings, start, destination, category and purpose
+* Log a fuel stop or charge with the amount and either the total or the unit price
+* Optionally fill in start, destination and station from your location
+* Works offline, entries are sent later
+* Sign in through the browser with a separate app password
+
+<b>Privacy</b>
+No ads, no trackers. The app reads your location only with your permission and only while it is open. To turn it into an address or station, it sends the position to photon.komoot.io, a search service using OpenStreetMap data. Without location permission this service is never contacted.
+
+This is a beta and an independent project, not the official app of NextFleet or Nextcloud.

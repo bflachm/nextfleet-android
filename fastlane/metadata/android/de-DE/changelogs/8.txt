@@ -1,0 +1,2 @@
+* Neue App-ID: alte Beta deinstallieren und neu anmelden
+* Freie Software unter GPL-3.0-or-later

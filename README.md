@@ -1,5 +1,9 @@
 # NextFleet für Android
 
+*Unofficial Android client for the Nextcloud app NextFleet: log trips and fuel stops. German UI, beta.*
+
+Beta. Ein unabhängiges Projekt, nicht die offizielle App von NextFleet oder Nextcloud.
+
 Erfasst Fahrten und Tankstopps in der Nextcloud-App [NextFleet](https://apps.nextcloud.com/apps/nextfleet)
 über deren öffentliche OCS-API v1 (`/ocs/v2.php/apps/nextfleet/api/v1`, ab NextFleet 1.0).
 
@@ -30,3 +34,13 @@ Bis zur ersten stabilen Version heissen die Versionen `1.0.0-beta.N`, danach `1.
 (Korrekturen), `1.1.0` (Funktionen). Vor jeder Weitergabe in `app/build.gradle.kts` `versionCode` um
 eins erhöhen und `versionName` anpassen, [CHANGELOG.md](CHANGELOG.md) ergänzen und den Stand mit
 `git tag -a v<versionName>` markieren.
+
+Zu jeder Version gehört je eine Datei `fastlane/metadata/android/<Sprache>/changelogs/<versionCode>.txt`
+(höchstens 500 Zeichen). Daraus und aus den Texten und Bildern daneben entsteht die Seite im Store.
+
+## Lizenz
+
+Copyright (C) 2026 Beat. Freie Software unter der [GNU GPL, Version 3](LICENSE) oder später.
+
+Die Symbole für Auto, Zapfsäule und Menü stammen aus den Material Icons von Google (Apache-Lizenz 2.0).
+Adressen und Tankstellen: © OpenStreetMap-Mitwirkende (ODbL).

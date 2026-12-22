@@ -1,0 +1,2 @@
+* New application ID: uninstall the old beta and sign in again
+* Free software under GPL-3.0-or-later

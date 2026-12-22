@@ -1,0 +1,15 @@
+Erfasst Fahrten und Tankstopps unterwegs und sendet sie an die App NextFleet auf Deiner eigenen Nextcloud.
+
+<b>Voraussetzung:</b> eine Nextcloud mit der App NextFleet ab Version 1.0 und mindestens ein Fahrzeug, für das Du Einträge erfassen darfst.
+
+<b>Funktionen</b>
+* Fahrt mit Kilometerstand, Start, Ziel, Kategorie und Zweck erfassen
+* Tankstopp oder Ladevorgang mit Menge und Gesamtpreis oder Preis pro Einheit
+* Start, Ziel und Tankstelle auf Wunsch über den Standort ausfüllen
+* Ohne Netz erfassen, gesendet wird später automatisch
+* Anmeldung im Browser mit eigenem App-Passwort
+
+<b>Datenschutz</b>
+Keine Werbung, keine Tracker. Den Standort liest die App nur mit Deiner Erlaubnis und nur, solange sie offen ist. Um daraus eine Adresse oder Tankstelle zu machen, sendet sie die Position an photon.komoot.io, einen Suchdienst mit Daten von OpenStreetMap. Ohne Standortfreigabe wird dieser Dienst nie angefragt.
+
+Dies ist eine Beta und ein unabhängiges Projekt, nicht die offizielle App von NextFleet oder Nextcloud.

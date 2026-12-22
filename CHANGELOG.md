@@ -2,6 +2,13 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.8 – 2026-12-22
+
+- Neue App-ID `io.github.bflachm.nextfleet`. Android behandelt sie als neue App: vorher wartende
+  Einträge senden und laufende Fahrten beenden, dann die alte App deinstallieren und neu anmelden.
+- Lizenz GPL-3.0-or-later.
+- Beschreibungen und Bilder für F-Droid.
+
 ## 1.0.0-beta.7 – 2026-12-22
 
 - Tanken: Gesamtpreis oder Preis pro Liter eingeben, das andere Feld wird berechnet.
