@@ -216,4 +216,26 @@ class NextFleetTest {
         assertNotNull(api.pollLogin(base, start.poll))
         assertEquals("token=t", server.takeRequest().body!!.utf8())
     }
+
+    @Test
+    fun stickerNamesItsVehicle() {
+        val uuid = "0b9f3a52-6c1e-4d0f-9a55-1f2e3d4c5b6a"
+        assertEquals(uuid, Sticker.vehicleUuid("https://cloud.example.ch/index.php/apps/nextfleet/?vehicle=$uuid&entry=new"))
+        assertEquals(uuid, Sticker.vehicleUuid("https://example.ch/cloud/apps/nextfleet?entry=new&vehicle=$uuid"))
+        for (other in listOf("", uuid, "https://example.ch/?vehicle=$uuid", "https://example.ch/apps/nextfleet/", "https://example.ch/apps/nextfleet/?vehicle=", "WIFI:S:x;;"))
+            assertNull(other, Sticker.vehicleUuid(other))
+    }
+
+    @Test
+    fun readsCodeFromPaddedCameraImage() {
+        val text = "https://cloud.example.ch/index.php/apps/nextfleet/?vehicle=0b9f3a52-6c1e-4d0f-9a55-1f2e3d4c5b6a&entry=new"
+        val code = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 300, 300)
+        val (width, height, stride) = Triple(640, 480, 704)
+        val image = ByteArray(stride * height) { i ->
+            val (x, y) = (i % stride - 170) to (i / stride - 90)
+            if (x in 0 until 300 && y in 0 until 300 && code[x, y]) 20 else 200.toByte()
+        }
+        assertEquals(text, Sticker.read(image, stride, width, height))
+        assertNull(Sticker.read(ByteArray(stride * height), stride, width, height))
+    }
 }

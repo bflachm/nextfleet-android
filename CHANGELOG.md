@@ -2,6 +2,11 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.10 – 2026-12-22
+
+- Fahrzeug mit dem QR-Aufkleber wählen, den NextFleet zu jedem Fahrzeug druckt. Die App fragt dafür
+  beim ersten Mal nach der Kamera.
+
 ## 1.0.0-beta.9 – 2026-12-22
 
 - Oberfläche auf Deutsch und Englisch. Ohne eigene Wahl gilt Deutsch auf deutschsprachigen Geräten,

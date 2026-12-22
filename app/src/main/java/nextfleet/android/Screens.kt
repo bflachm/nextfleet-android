@@ -43,6 +43,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -129,7 +130,7 @@ fun AppScreen(model: AppViewModel, openBrowser: (String) -> Unit) {
                     return@Column
                 }
                 if (state.signInExpired) Expired(signingIn, { model.signIn(current.server, openBrowser) }, model::cancelSignIn)
-                VehiclePicker(state, refreshing, model::select)
+                VehiclePicker(state, refreshing, model)
                 state.vehicle?.let { vehicle ->
                     val open = state.openTrip
                     // Pro Fahrzeug und Fahrt ein eigenes Formular, damit keine Eingabe beim falschen landet.
@@ -251,7 +252,7 @@ private fun Expired(waiting: Boolean, onSignIn: () -> Unit, onCancel: () -> Unit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VehiclePicker(state: AppState, refreshing: Boolean, onSelect: (Vehicle) -> Unit) {
+private fun VehiclePicker(state: AppState, refreshing: Boolean, model: AppViewModel) {
     if (state.vehicles.isEmpty()) {
         if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
         else Text(stringResource(R.string.no_vehicles))
@@ -259,24 +260,39 @@ private fun VehiclePicker(state: AppState, refreshing: Boolean, onSelect: (Vehic
     }
     var open by remember { mutableStateOf(false) }
     val vehicle = state.vehicle
-    ExposedDropdownMenuBox(open, { open = it }) {
-        OutlinedTextField(
-            vehicle?.let(::vehicleLabel) ?: stringResource(R.string.please_choose), {}, readOnly = true, singleLine = true,
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            label = { Text(stringResource(R.string.vehicle)) },
-            supportingText = vehicle?.odo_value?.let { { Text(stringResource(R.string.last_reading, Values.showCounter(it, vehicle.odo_unit))) } },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-        )
-        ExposedDropdownMenu(open, { open = false }) {
-            state.vehicles.forEach { item ->
-                val driving = state.openTrips.any { it.vehicleUuid == item.uuid }
-                DropdownMenuItem(
-                    { Text(if (driving) stringResource(R.string.vehicle_driving, vehicleLabel(item)) else vehicleLabel(item)) },
-                    { open = false; onSelect(item) },
-                )
+    val context = LocalContext.current
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) scanning = true else model.cameraDenied() }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ExposedDropdownMenuBox(open, { open = it }, Modifier.weight(1f)) {
+            OutlinedTextField(
+                vehicle?.let(::vehicleLabel) ?: stringResource(R.string.please_choose), {}, readOnly = true, singleLine = true,
+                modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                label = { Text(stringResource(R.string.vehicle)) },
+                supportingText = vehicle?.odo_value?.let { { Text(stringResource(R.string.last_reading, Values.showCounter(it, vehicle.odo_unit))) } },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            )
+            ExposedDropdownMenu(open, { open = false }) {
+                state.vehicles.forEach { item ->
+                    val driving = state.openTrips.any { it.vehicleUuid == item.uuid }
+                    DropdownMenuItem(
+                        { Text(if (driving) stringResource(R.string.vehicle_driving, vehicleLabel(item)) else vehicleLabel(item)) },
+                        { open = false; model.select(item) },
+                    )
+                }
             }
         }
+        if (Camera.present(context)) FilledTonalIconButton(
+            { if (Camera.allowed(context)) scanning = true else ask.launch(android.Manifest.permission.CAMERA) },
+            // Auf Höhe des Rahmens: Das Feld hat oben Platz für seine Beschriftung.
+            Modifier.padding(top = 8.dp).size(56.dp),
+        ) { Icon(painterResource(R.drawable.ic_scan), stringResource(R.string.scan)) }
     }
+    if (scanning) ScannerDialog(
+        onVehicle = { scanning = false; model.selectScanned(it) },
+        onFailed = { scanning = false; model.cameraFailed() },
+        onClose = { scanning = false },
+    )
 }
 
 private fun vehicleLabel(vehicle: Vehicle) =

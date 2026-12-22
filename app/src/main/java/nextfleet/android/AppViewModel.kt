@@ -112,6 +112,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(vehicle: Vehicle) = repository.update { it.copy(selected = vehicle.uuid) }
 
+    /** Wählt das Fahrzeug eines gescannten Aufklebers. Ein unbekanntes kann neu sein, darum fragt die App erst nach. */
+    fun selectScanned(uuid: String) {
+        viewModelScope.launch {
+            fun find() = state.value.vehicles.find { it.uuid.equals(uuid, ignoreCase = true) }
+            try {
+                if (find() == null) repository.refresh()
+                val vehicle = find()
+                vehicle?.let(::select)
+                _messages.send(if (vehicle != null) texts(R.string.vehicle_selected, vehicle.title) else texts(R.string.scan_unknown))
+            } catch (e: ApiException) {
+                _messages.send(e.message.orEmpty())
+            } catch (_: IOException) {
+                _messages.send(texts(R.string.scan_unverified))
+            }
+        }
+    }
+
+    fun cameraDenied() {
+        _messages.trySend(texts(R.string.camera_denied))
+    }
+
+    fun cameraFailed() {
+        _messages.trySend(texts(R.string.camera_failed))
+    }
+
     fun startTrip(vehicle: Vehicle, trip: OpenTrip) = repository.update { state ->
         if (state.openTrips.any { it.vehicleUuid == vehicle.uuid }) state
         else state.copy(openTrips = state.openTrips + trip)

@@ -9,6 +9,9 @@ Erfasst Fahrten und Tankstopps in der Nextcloud-App [NextFleet](https://apps.nex
 
 - **Anmeldung** über den Browser (Nextcloud Login Flow v2). Das App-Passwort liegt mit einem
   Schlüssel aus dem Android Keystore verschlüsselt auf dem Gerät und wird beim Abmelden widerrufen.
+- **Fahrzeug** aus der Liste oder mit dem QR-Aufkleber von NextFleet wählen
+  (`…/apps/nextfleet/?vehicle=<uuid>&entry=new`). Die App liest nur die Kennung und öffnet den Link nicht;
+  Kamerabilder verlassen das Gerät nicht.
 - **Fahrt**: Die API nimmt nur beendete Fahrten an. Der Antritt bleibt deshalb auf dem Gerät, bis
   die Fahrt beendet ist.
 - **Start, Ziel und Tankstelle** (freiwillig): Die App liest den Standort nur, während sie offen ist,

@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // versionCode steigt mit jeder weitergegebenen APK, sonst lehnt Android das Update ab.
-        versionCode = 9
-        versionName = "1.0.0-beta.9"
+        versionCode = 10
+        versionName = "1.0.0-beta.10"
     }
     buildTypes {
         release {
@@ -49,6 +49,10 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.work:work-runtime:2.12.0")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-compose:1.7.0")
+    implementation("com.google.zxing:core:3.6.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okhttp3:okhttp-coroutines:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")

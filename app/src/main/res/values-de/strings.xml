@@ -124,6 +124,14 @@
     <string name="error_5xx">Der Server ist gerade nicht verfügbar (%1$d).</string>
     <string name="error_other">Fehler %1$d</string>
     <string name="map_language">de</string>
+    <string name="scan">QR-Aufkleber scannen</string>
+    <string name="scan_hint">Richte die Kamera auf den QR-Aufkleber des Fahrzeugs.</string>
+    <string name="scan_other">Das ist kein QR-Aufkleber von NextFleet.</string>
+    <string name="scan_unknown">Dieses Fahrzeug ist nicht unter denen, für die Du Einträge erfassen darfst.</string>
+    <string name="scan_unverified">Fahrzeug nicht in der Liste, und der Server ist nicht erreichbar.</string>
+    <string name="vehicle_selected">%1$s ausgewählt.</string>
+    <string name="camera_denied">Kein Zugriff auf die Kamera. Erlauben unter Einstellungen → Apps → NextFleet.</string>
+    <string name="camera_failed">Die Kamera lässt sich nicht öffnen.</string>
     <plurals name="lost_entries">
         <item quantity="one">%1$d nicht gesendeter Eintrag</item>
         <item quantity="other">%1$d nicht gesendete Einträge</item>
