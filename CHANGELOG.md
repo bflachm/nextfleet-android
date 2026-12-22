@@ -2,6 +2,11 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.6 – 2026-12-22
+
+- «Aktuellen Standort einsetzen» ist bei Tankstelle, Ladestation und Ziel sofort sichtbar, nicht
+  erst nach dem Kilometerstand, und heisst überall gleich.
+
 ## 1.0.0-beta.5 – 2026-12-22
 
 - Versionsnamen kennzeichnen die App als Beta.

@@ -326,7 +326,6 @@ private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) =
         PlaceField(
             if (electric) "Ladestation (optional)" else "Tankstelle (optional)", station,
             odoValue != null && energy != null, locating, { locating = it }, electric,
-            if (electric) "Ladestation in der Nähe suchen" else "Tankstelle in der Nähe suchen",
             { Places.stations(it, model.map, electric) },
         ) { station = it }
         MomentField("Zeitpunkt", at) { at = it }
@@ -418,21 +417,23 @@ private fun PlainField(label: String, value: String, onChange: (String) -> Unit)
 }
 
 /**
- * Ein Ort, den die App selbst einträgt, solange `active` gilt und niemand etwas getippt hat. Bei
- * jeder Rückkehr in die App wird er neu ermittelt, damit kein alter Standort stehen bleibt.
+ * Ein Ort, den die App auf Knopfdruck einträgt, und von selbst, sobald `active` gilt, solange
+ * niemand etwas getippt hat. Bei jeder Rückkehr in die App wird er neu ermittelt, damit kein alter
+ * Standort stehen bleibt.
  * `subject` benennt, was gesucht wird: Ändert es sich, sucht die App neu.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaceField(
     label: String, value: String, active: Boolean, locating: Boolean, onLocating: (Boolean) -> Unit,
-    subject: Any?, action: String, find: suspend (Context) -> Lookup, onChange: (String) -> Unit,
+    subject: Any?, find: suspend (Context) -> Lookup, onChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val change by rememberUpdatedState(onChange)
     val search by rememberUpdatedState(find)
     var typed by rememberSaveable { mutableStateOf(false) }
+    var requested by rememberSaveable { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf<String?>(null) }
     var options by remember { mutableStateOf(emptyList<String>()) }
@@ -440,8 +441,8 @@ private fun PlaceField(
         if (answer.values.any { it }) attempt++
         else note = "Kein Zugriff auf den Standort. Erlauben unter Einstellungen → Apps → NextFleet."
     }
-    LaunchedEffect(lifecycle, active, typed, attempt, subject) {
-        if (!active || typed) return@LaunchedEffect
+    LaunchedEffect(lifecycle, active, requested, typed, attempt, subject) {
+        if (!(active || requested) || typed) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (!Places.allowed(context)) return@repeatOnLifecycle
             onLocating(true)
@@ -468,10 +469,11 @@ private fun PlaceField(
         if (options.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { FilterChip(it == value, { typed = true; onChange(it) }, { Text(it) }) }
         }
-        if (active && !locating) TextButton({
+        if (!locating) TextButton({
             typed = false
+            requested = true
             if (Places.allowed(context)) attempt++ else ask.launch(Places.PERMISSIONS)
-        }) { Text(action) }
+        }) { Text("Aktuellen Standort einsetzen") }
     }
 }
 
@@ -481,7 +483,7 @@ private fun AddressField(
     label: String, value: String, active: Boolean, model: AppViewModel,
     locating: Boolean, onLocating: (Boolean) -> Unit, onChange: (String) -> Unit,
 ) = PlaceField(
-    label, value, active, locating, onLocating, null, "Aktuellen Standort einsetzen",
+    label, value, active, locating, onLocating, null,
     { Places.address(it, model.map) }, onChange,
 )
 
