@@ -1,6 +1,6 @@
 # NextFleet für Android
 
-*Unofficial Android client for the Nextcloud app NextFleet: log trips and fuel stops. German UI, beta.*
+*Unofficial Android client for the Nextcloud app NextFleet: log trips and fuel stops. English and German UI, beta.*
 
 Beta. Ein unabhängiges Projekt, nicht die offizielle App von NextFleet oder Nextcloud.
 

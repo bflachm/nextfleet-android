@@ -31,7 +31,7 @@ data class Vehicle(
         get() = display_name?.takeIf { it.isNotBlank() }
             ?: listOfNotNull(manufacturer, model).joinToString(" ").takeIf { it.isNotBlank() }
             ?: plate?.takeIf { it.isNotBlank() }
-            ?: "Fahrzeug"
+            ?: "#${uuid.take(8)}"
 
     /** Nur Fahrzeuge, für die der Benutzer Einträge erfassen darf. */
     val loggable: Boolean

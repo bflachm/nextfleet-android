@@ -7,6 +7,7 @@ Erfasst Fahrten und Tankstopps unterwegs und sendet sie an die App NextFleet auf
 * Tankstopp oder Ladevorgang mit Menge und Gesamtpreis oder Preis pro Einheit
 * Start, Ziel und Tankstelle auf Wunsch über den Standort ausfüllen
 * Ohne Netz erfassen, gesendet wird später automatisch
+* Auf Deutsch und Englisch, im Menü umschaltbar
 * Anmeldung im Browser mit eigenem App-Passwort
 
 <b>Datenschutz</b>

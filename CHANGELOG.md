@@ -2,6 +2,11 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.9 – 2026-12-22
+
+- Oberfläche auf Deutsch und Englisch. Ohne eigene Wahl gilt Deutsch auf deutschsprachigen Geräten,
+  sonst Englisch. Umschalten im Menü unter «Sprache».
+
 ## 1.0.0-beta.8 – 2026-12-22
 
 - Neue App-ID `io.github.bflachm.nextfleet`. Android behandelt sie als neue App: vorher wartende

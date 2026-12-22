@@ -4,6 +4,7 @@
 package nextfleet.android
 
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -18,6 +19,8 @@ import java.io.IOException
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val api = (app as NextFleetApp).api
     private val repository = (app as NextFleetApp).repository
+    private val texts = (app as NextFleetApp).texts
+    private val entries = Entries(texts)
 
     val map = (app as NextFleetApp).map
     val state = repository.state
@@ -38,7 +41,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun signIn(address: String, openBrowser: (String) -> Unit) {
         val server = Api.serverUrl(address, BuildConfig.DEBUG)
         if (server == null) {
-            _messages.trySend("Bitte eine gültige https-Adresse eingeben.")
+            _messages.trySend(texts(R.string.address_invalid))
             return
         }
         signInJob?.cancel()
@@ -49,14 +52,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 openBrowser(start.login)
                 val account = awaitLogin { api.pollLogin(server, start.poll) }
                 when {
-                    account == null -> _messages.send("Die Anmeldung wurde nicht rechtzeitig bestätigt.")
-                    !repository.signIn(account) -> _messages.send("Bitte mit demselben Konto anmelden oder zuerst abmelden.")
+                    account == null -> _messages.send(texts(R.string.sign_in_timeout))
+                    !repository.signIn(account) -> _messages.send(texts(R.string.same_account))
                     else -> sync()
                 }
             } catch (e: ApiException) {
-                _messages.send(if (e.status == 404) "Unter dieser Adresse wurde kein Nextcloud gefunden." else e.message.orEmpty())
+                _messages.send(if (e.status == 404) texts(R.string.no_nextcloud) else e.message.orEmpty())
             } catch (_: IOException) {
-                _messages.send("Der Server ist nicht erreichbar.")
+                _messages.send(texts(R.string.server_unreachable))
             } finally {
                 _signingIn.value = false
             }
@@ -82,7 +85,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun browserMissing() {
         cancelSignIn()
-        _messages.trySend("Zum Anmelden wird ein Browser benötigt.")
+        _messages.trySend(texts(R.string.browser_missing))
     }
 
     fun signOut() {
@@ -100,7 +103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: ApiException) {
                 if (!quiet) _messages.send(e.message.orEmpty())
             } catch (_: IOException) {
-                if (!quiet) _messages.send("Der Server ist nicht erreichbar.")
+                if (!quiet) _messages.send(texts(R.string.server_unreachable))
             } finally {
                 _refreshing.value = false
             }
@@ -119,33 +122,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun endTrip(vehicle: Vehicle, trip: OpenTrip, odo: Long, ended: Moment, category: String, from: String, to: String, purpose: String) {
         // Ein zweites Tippen, bevor die Anzeige wechselt, darf keine zweite Fahrt erfassen.
         if (trip !in state.value.openTrips) return
-        val entry = Entries.trip(vehicle, trip, odo, ended, category, from, to, purpose)
+        val entry = entries.trip(vehicle, trip, odo, ended, category, from, to, purpose)
         repository.enqueue(entry, odo) { it.copy(openTrips = it.openTrips - trip, lastCategory = category) }
-        send(entry, "Fahrt")
+        send(entry, R.string.item_trip)
     }
 
     fun fillUp(vehicle: Vehicle, odo: Long, energy: String, amount: Long, totalCents: Long, unitPrice: Long?, fullTank: Boolean, station: String, filled: Moment) {
-        val entry = Entries.fillUp(vehicle, odo, energy, amount, totalCents, unitPrice, fullTank, station, filled)
+        val entry = entries.fillUp(vehicle, odo, energy, amount, totalCents, unitPrice, fullTank, station, filled)
         repository.enqueue(entry, odo)
-        send(entry, "Tankstopp")
+        send(entry, R.string.item_fill_up)
     }
 
     fun retry(entry: Pending) {
         repository.retry(entry.id)
-        send(entry, "Eintrag")
+        send(entry, R.string.item_entry)
     }
 
     fun discard(entry: Pending) = repository.discard(entry.id)
 
-    private fun send(entry: Pending, what: String) {
+    private fun send(entry: Pending, @StringRes what: Int) {
         viewModelScope.launch {
             repository.flush()
             val left = state.value.outbox.find { it.id == entry.id }
             _messages.send(
                 when {
-                    left == null -> "$what an NextFleet gesendet."
-                    left.refused != null -> "$what abgelehnt: ${left.refused}"
-                    else -> "$what gespeichert. Wird gesendet, sobald der Server erreichbar ist."
+                    left == null -> texts(R.string.sent, texts(what))
+                    left.refused != null -> texts(R.string.refused, texts(what), left.refused)
+                    else -> texts(R.string.saved, texts(what))
                 },
             )
         }

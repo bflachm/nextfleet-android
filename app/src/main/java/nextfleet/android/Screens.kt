@@ -7,6 +7,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -48,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -69,6 +73,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,13 +107,13 @@ fun AppScreen(model: AppViewModel, openBrowser: (String) -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("NextFleet") },
-                actions = { if (signedIn) Menu(state, model) },
+                actions = { Menu(state, signedIn, model) },
             )
         },
         bottomBar = {
             if (signedIn) NavigationBar {
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(painterResource(R.drawable.ic_car), null) }, label = { Text("Fahrt") })
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(painterResource(R.drawable.ic_fuel), null) }, label = { Text("Tanken") })
+                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(painterResource(R.drawable.ic_car), null) }, label = { Text(stringResource(R.string.tab_trip)) })
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(painterResource(R.drawable.ic_fuel), null) }, label = { Text(stringResource(R.string.tab_fuel)) })
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -141,26 +148,61 @@ fun AppScreen(model: AppViewModel, openBrowser: (String) -> Unit) {
 }
 
 @Composable
-private fun Menu(state: AppState, model: AppViewModel) {
+private fun Menu(state: AppState, signedIn: Boolean, model: AppViewModel) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
-    IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more), "Menü") }
+    var choosing by remember { mutableStateOf(false) }
+    IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.menu)) }
     DropdownMenu(open, { open = false }) {
-        DropdownMenuItem({ Text("Aktualisieren") }, { open = false; model.sync() })
-        DropdownMenuItem({ Text("Abmelden") }, { open = false; confirm = true })
-        DropdownMenuItem({ Text("Version ${BuildConfig.VERSION_NAME}") }, {}, enabled = false)
+        if (signedIn) DropdownMenuItem({ Text(stringResource(R.string.refresh)) }, { open = false; model.sync() })
+        DropdownMenuItem({ Text(stringResource(R.string.language)) }, { open = false; choosing = true })
+        if (signedIn) DropdownMenuItem({ Text(stringResource(R.string.sign_out)) }, { open = false; confirm = true })
+        DropdownMenuItem({ Text(stringResource(R.string.version, BuildConfig.VERSION_NAME)) }, {}, enabled = false)
     }
+    if (choosing) LanguageDialog { choosing = false }
     if (confirm) {
         val lost = listOfNotNull(
-            state.outbox.size.takeIf { it > 0 }?.let { "$it nicht gesendete Einträge" },
-            state.openTrips.size.takeIf { it > 0 }?.let { "$it laufende Fahrten" },
-        ).joinToString(" und ")
+            state.outbox.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lost_entries, it, it) },
+            state.openTrips.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lost_trips, it, it) },
+        ).joinToString(", ")
         Confirm(
-            "Abmelden?",
-            if (lost.isEmpty()) "Die App wird von Deinem Nextcloud-Konto getrennt." else "Dabei gehen verloren: $lost.",
-            "Abmelden", { confirm = false }, model::signOut,
+            stringResource(R.string.sign_out_title),
+            if (lost.isEmpty()) stringResource(R.string.sign_out_text) else stringResource(R.string.sign_out_loses, lost),
+            stringResource(R.string.sign_out), { confirm = false }, model::signOut,
         )
     }
+}
+
+@Composable
+private fun LanguageDialog(onClose: () -> Unit) {
+    val activity = LocalActivity.current
+    val context = LocalContext.current
+    val chosen = remember { Language.chosen(context) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.language)) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                // Sprachen heissen in sich selbst, damit man auch aus der falschen zurückfindet.
+                listOf(null to stringResource(R.string.language_system), "de" to "Deutsch", "en" to "English").forEach { (tag, name) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(tag == chosen, role = Role.RadioButton) {
+                            onClose()
+                            if (tag != chosen) {
+                                Language.choose(context, tag)
+                                activity?.recreate()
+                            }
+                        }.padding(vertical = 12.dp),
+                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                    ) {
+                        RadioButton(tag == chosen, null)
+                        Text(name)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -170,30 +212,30 @@ private fun Confirm(title: String, text: String, action: String, onClose: () -> 
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = { TextButton({ onClose(); onConfirm() }) { Text(action) } },
-        dismissButton = { TextButton(onClose) { Text("Abbrechen") } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
 private fun SignIn(waiting: Boolean, onSignIn: (String) -> Unit, onCancel: () -> Unit) {
     var address by rememberSaveable { mutableStateOf("") }
-    Text("Mit Nextcloud verbinden", style = MaterialTheme.typography.headlineSmall)
-    Text("Die Anmeldung läuft im Browser. Die App erhält ein eigenes App-Passwort und sieht Dein Passwort nicht.")
+    Text(stringResource(R.string.sign_in_title), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.sign_in_text))
     OutlinedTextField(
         address, { address = it }, Modifier.fillMaxWidth(), enabled = !waiting, singleLine = true,
-        label = { Text("Adresse Deiner Nextcloud") }, placeholder = { Text("cloud.example.ch") },
+        label = { Text(stringResource(R.string.server_address)) }, placeholder = { Text(stringResource(R.string.server_example)) },
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
     )
     if (waiting) Waiting(onCancel)
-    else Button({ onSignIn(address) }, Modifier.fillMaxWidth(), enabled = address.isNotBlank()) { Text("Anmelden") }
+    else Button({ onSignIn(address) }, Modifier.fillMaxWidth(), enabled = address.isNotBlank()) { Text(stringResource(R.string.sign_in)) }
 }
 
 @Composable
 private fun Waiting(onCancel: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CircularProgressIndicator(Modifier.size(24.dp))
-        Text("Bitte im Browser bestätigen …", Modifier.weight(1f))
-        TextButton(onCancel) { Text("Abbrechen") }
+        Text(stringResource(R.string.confirm_in_browser), Modifier.weight(1f))
+        TextButton(onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 
@@ -201,8 +243,8 @@ private fun Waiting(onCancel: () -> Unit) {
 private fun Expired(waiting: Boolean, onSignIn: () -> Unit, onCancel: () -> Unit) {
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text("Die Anmeldung ist nicht mehr gültig. Erfasste Einträge bleiben gespeichert.")
-            if (waiting) Waiting(onCancel) else Button(onSignIn) { Text("Neu anmelden") }
+            Text(stringResource(R.string.sign_in_expired))
+            if (waiting) Waiting(onCancel) else Button(onSignIn) { Text(stringResource(R.string.sign_in_again)) }
         }
     }
 }
@@ -212,24 +254,24 @@ private fun Expired(waiting: Boolean, onSignIn: () -> Unit, onCancel: () -> Unit
 private fun VehiclePicker(state: AppState, refreshing: Boolean, onSelect: (Vehicle) -> Unit) {
     if (state.vehicles.isEmpty()) {
         if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else Text("Keine Fahrzeuge gefunden, für die Du Einträge erfassen darfst. Lege sie in NextFleet an und wähle im Menü «Aktualisieren».")
+        else Text(stringResource(R.string.no_vehicles))
         return
     }
     var open by remember { mutableStateOf(false) }
     val vehicle = state.vehicle
     ExposedDropdownMenuBox(open, { open = it }) {
         OutlinedTextField(
-            vehicle?.let(::vehicleLabel) ?: "Bitte wählen", {}, readOnly = true, singleLine = true,
+            vehicle?.let(::vehicleLabel) ?: stringResource(R.string.please_choose), {}, readOnly = true, singleLine = true,
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            label = { Text("Fahrzeug") },
-            supportingText = vehicle?.odo_value?.let { { Text("Letzter Stand: " + Values.showCounter(it, vehicle.odo_unit)) } },
+            label = { Text(stringResource(R.string.vehicle)) },
+            supportingText = vehicle?.odo_value?.let { { Text(stringResource(R.string.last_reading, Values.showCounter(it, vehicle.odo_unit))) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
         )
         ExposedDropdownMenu(open, { open = false }) {
             state.vehicles.forEach { item ->
                 val driving = state.openTrips.any { it.vehicleUuid == item.uuid }
                 DropdownMenuItem(
-                    { Text(vehicleLabel(item) + if (driving) " · unterwegs" else "") },
+                    { Text(if (driving) stringResource(R.string.vehicle_driving, vehicleLabel(item)) else vehicleLabel(item)) },
                     { open = false; onSelect(item) },
                 )
             }
@@ -241,7 +283,7 @@ private fun vehicleLabel(vehicle: Vehicle) =
     listOfNotNull(vehicle.title, vehicle.plate?.takeIf { it.isNotBlank() && it != vehicle.title }).joinToString(" · ")
 
 @Composable
-private fun StartForm(vehicle: Vehicle, lastCategory: String?, model: AppViewModel) = FormCard("Fahrt antreten") {
+private fun StartForm(vehicle: Vehicle, lastCategory: String?, model: AppViewModel) = FormCard(stringResource(R.string.trip_start_title)) {
     var odo by rememberSaveable { mutableStateOf(vehicle.odo_value?.toString().orEmpty()) }
     var at by rememberSaveable { mutableStateOf<Long?>(null) }
     var from by rememberSaveable { mutableStateOf("") }
@@ -249,22 +291,22 @@ private fun StartForm(vehicle: Vehicle, lastCategory: String?, model: AppViewMod
     var purpose by rememberSaveable { mutableStateOf("") }
     var locating by remember { mutableStateOf(false) }
     val value = Values.counter(odo)
-    CounterField("Kilometerstand bei Antritt", odo, { odo = it }, vehicle, vehicle.odo_value)
-    AddressField("Von (optional)", from, true, model, locating, { locating = it }) { from = it }
-    MomentField("Antritt", at) { at = it }
-    Choice(Values.CATEGORIES, category) { category = it }
-    PlainField("Zweck (optional)", purpose) { purpose = it }
+    CounterField(R.string.odometer_start, odo, { odo = it }, vehicle, vehicle.odo_value)
+    AddressField(stringResource(R.string.from), from, true, model, locating, { locating = it }) { from = it }
+    MomentField(stringResource(R.string.time_start), at) { at = it }
+    Choice(Values.CATEGORIES.map { (id, name) -> id to stringResource(name) }, category) { category = it }
+    PlainField(stringResource(R.string.purpose), purpose) { purpose = it }
     Button(
         { model.startTrip(vehicle, OpenTrip(vehicle.uuid, value!!, moment(at), from, category, purpose)) },
         Modifier.fillMaxWidth(), enabled = value != null && !inFuture(at) && !locating,
     ) {
-        Text(if (locating) "Startort wird ermittelt …" else "Fahrt starten")
+        Text(if (locating) stringResource(R.string.locating_start) else stringResource(R.string.start_trip))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EndForm(vehicle: Vehicle, trip: OpenTrip, lastCategory: String?, model: AppViewModel) = FormCard("Fahrt beenden") {
+private fun EndForm(vehicle: Vehicle, trip: OpenTrip, lastCategory: String?, model: AppViewModel) = FormCard(stringResource(R.string.trip_end_title)) {
     var odo by rememberSaveable { mutableStateOf("") }
     var at by rememberSaveable { mutableStateOf<Long?>(null) }
     var category by rememberSaveable { mutableStateOf(trip.category ?: lastCategory) }
@@ -277,29 +319,29 @@ private fun EndForm(vehicle: Vehicle, trip: OpenTrip, lastCategory: String?, mod
     val tooLow = value != null && value < trip.startOdo
     val tooEarly = at?.let { it < trip.started.at } == true
 
-    Text("Unterwegs seit ${showTime(trip.started.at, trip.started.zone)}, Antritt bei ${Values.showCounter(trip.startOdo, vehicle.odo_unit)}.")
+    Text(stringResource(R.string.driving_since, showTime(trip.started.at, trip.started.zone), Values.showCounter(trip.startOdo, vehicle.odo_unit)))
     CounterField(
-        "Kilometerstand am Ende", odo, { odo = it }, vehicle, null,
-        error = if (tooLow) "Liegt unter dem Stand bei Antritt" else null,
-        hint = value?.takeIf { !tooLow }?.let { "Strecke: " + Values.showCounter(it - trip.startOdo, vehicle.odo_unit) },
+        R.string.odometer_end, odo, { odo = it }, vehicle, null,
+        error = if (tooLow) stringResource(R.string.below_start) else null,
+        hint = value?.takeIf { !tooLow }?.let { stringResource(R.string.distance, Values.showCounter(it - trip.startOdo, vehicle.odo_unit)) },
     )
-    MomentField("Ende", at, if (tooEarly) "Liegt vor dem Antritt" else null) { at = it }
-    Choice(Values.CATEGORIES, category) { category = it }
-    PlainField("Von (optional)", from) { from = it }
+    MomentField(stringResource(R.string.time_end), at, if (tooEarly) stringResource(R.string.before_start) else null) { at = it }
+    Choice(Values.CATEGORIES.map { (id, name) -> id to stringResource(name) }, category) { category = it }
+    PlainField(stringResource(R.string.from), from) { from = it }
     // Erst mit dem Endstand ist man am Ziel; vorher wäre es noch der Startort.
-    AddressField("Nach (optional)", to, value != null, model, locating, { locating = it }) { to = it }
-    PlainField("Zweck (optional)", purpose) { purpose = it }
+    AddressField(stringResource(R.string.to), to, value != null, model, locating, { locating = it }) { to = it }
+    PlainField(stringResource(R.string.purpose), purpose) { purpose = it }
     Button(
         { model.endTrip(vehicle, trip, value!!, moment(at), category!!, from, to, purpose) },
         Modifier.fillMaxWidth(),
         enabled = value != null && !tooLow && !tooEarly && !inFuture(at) && category != null && !locating,
-    ) { Text(if (locating) "Ziel wird ermittelt …" else "Fahrt beenden und senden") }
-    TextButton({ discard = true }, Modifier.fillMaxWidth()) { Text("Fahrt verwerfen") }
-    if (discard) Confirm("Fahrt verwerfen?", "Der Antritt wird gelöscht und nichts gesendet.", "Verwerfen", { discard = false }) { model.discardTrip(trip) }
+    ) { Text(if (locating) stringResource(R.string.locating_end) else stringResource(R.string.end_trip)) }
+    TextButton({ discard = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.discard_trip)) }
+    if (discard) Confirm(stringResource(R.string.discard_trip_title), stringResource(R.string.discard_trip_text), stringResource(R.string.discard), { discard = false }) { model.discardTrip(trip) }
 }
 
 @Composable
-private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) = FormCard("Tankstopp") {
+private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) = FormCard(stringResource(R.string.fill_up_title)) {
     // Nach dem Speichern beginnt ein leeres Formular.
     var round by rememberSaveable { mutableIntStateOf(0) }
     key(round) {
@@ -322,30 +364,30 @@ private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) =
         else Values.cents(price)
         val unit = energy?.let { Values.amountUnit(vehicle, it) }
 
-        CounterField("Kilometerstand", odo, { odo = it }, vehicle, listOfNotNull(vehicle.odo_value, trip?.startOdo).maxOrNull())
-        if (energies.size > 1) Choice(energies.map { it to Values.energyName(it) }, energy) { energy = it }
-        DecimalField(if (energy == "electric") "Geladene Menge" else "Getankte Menge", amount, unit, amount.isNotBlank() && amountValue == null) { amount = it }
-        val hint = if (price.isBlank()) null else if (amountValue == null) "Wird mit der Menge berechnet" else "Berechnet"
+        CounterField(R.string.odometer, odo, { odo = it }, vehicle, listOfNotNull(vehicle.odo_value, trip?.startOdo).maxOrNull())
+        if (energies.size > 1) Choice(energies.map { it to (Values.energyLabel(it)?.let { label -> stringResource(label) } ?: it) }, energy) { energy = it }
+        DecimalField(if (energy == "electric") stringResource(R.string.amount_charge) else stringResource(R.string.amount_fuel), amount, unit, amount.isNotBlank() && amountValue == null) { amount = it }
+        val hint = if (price.isBlank()) null else if (amountValue == null) stringResource(R.string.calculated_later) else stringResource(R.string.calculated)
         DecimalField(
-            "Gesamtpreis", if (perUnit) totalValue?.let { Values.typed(it, 2) }.orEmpty() else price, vehicle.currency,
+            stringResource(R.string.total_price), if (perUnit) totalValue?.let { Values.typed(it, 2) }.orEmpty() else price, vehicle.currency,
             !perUnit && price.isNotBlank() && totalValue == null, hint.takeIf { perUnit },
         ) { price = it; perUnit = false }
         DecimalField(
-            "Preis pro " + Values.unitName(unit), if (perUnit) price else unitPriceValue?.let { Values.typed(it, 3) }.orEmpty(), vehicle.currency,
+            pricePer(unit), if (perUnit) price else unitPriceValue?.let { Values.typed(it, 3) }.orEmpty(), vehicle.currency,
             perUnit && price.isNotBlank() && unitPriceValue == null, hint.takeIf { !perUnit },
         ) { price = it; perUnit = true }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (energy == "electric") "Vollgeladen" else "Vollgetankt", Modifier.weight(1f))
+            Text(if (energy == "electric") stringResource(R.string.full_charge) else stringResource(R.string.full_tank), Modifier.weight(1f))
             Switch(full, { full = it })
         }
         val electric = energy == "electric"
         // Wie beim Ziel: Der Kilometerstand sagt, dass man jetzt dort steht.
         PlaceField(
-            if (electric) "Ladestation (optional)" else "Tankstelle (optional)", station,
+            if (electric) stringResource(R.string.station_charge) else stringResource(R.string.station_fuel), station,
             odoValue != null && energy != null, locating, { locating = it }, electric,
             { Places.stations(it, model.map, electric) },
         ) { station = it }
-        MomentField("Zeitpunkt", at) { at = it }
+        MomentField(stringResource(R.string.time), at) { at = it }
         Button(
             {
                 model.fillUp(vehicle, odoValue!!, energy!!, amountValue!!, totalValue!!, unitPriceValue.takeIf { perUnit }, full, station, moment(at))
@@ -353,31 +395,31 @@ private fun FillUpForm(vehicle: Vehicle, trip: OpenTrip?, model: AppViewModel) =
             },
             Modifier.fillMaxWidth(),
             enabled = odoValue != null && energy != null && amountValue != null && totalValue != null && !inFuture(at) && !locating,
-        ) { Text(if (locating) "Ort wird ermittelt …" else "Tankstopp senden") }
+        ) { Text(if (locating) stringResource(R.string.locating_station) else stringResource(R.string.send_fill_up)) }
     }
 }
 
 @Composable
 private fun Outbox(entries: List<Pending>, model: AppViewModel) {
     var discard by remember { mutableStateOf<Pending?>(null) }
-    FormCard("Noch nicht gesendet") {
+    FormCard(stringResource(R.string.outbox_title)) {
         entries.forEach { entry ->
             Column {
                 Text(entry.summary)
                 Text(
-                    entry.refused?.let { "Abgelehnt: $it" } ?: "Wird gesendet, sobald der Server erreichbar ist.",
+                    entry.refused?.let { stringResource(R.string.outbox_refused, it) } ?: stringResource(R.string.outbox_waiting),
                     color = if (entry.refused != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row {
-                    TextButton({ model.retry(entry) }) { Text("Erneut senden") }
-                    if (entry.refused != null) TextButton({ discard = entry }) { Text("Löschen") }
+                    TextButton({ model.retry(entry) }) { Text(stringResource(R.string.send_again)) }
+                    if (entry.refused != null) TextButton({ discard = entry }) { Text(stringResource(R.string.delete)) }
                 }
             }
         }
     }
     discard?.let { entry ->
-        Confirm("Eintrag löschen?", "${entry.summary}\n\nDer Eintrag wurde nicht in NextFleet gespeichert.", "Löschen", { discard = null }) { model.discard(entry) }
+        Confirm(stringResource(R.string.delete_entry_title), stringResource(R.string.delete_entry_text, entry.summary), stringResource(R.string.delete), { discard = null }) { model.discard(entry) }
     }
 }
 
@@ -391,22 +433,37 @@ private fun FormCard(title: String, content: @Composable ColumnScope.() -> Unit)
     }
 }
 
+@Composable
+private fun pricePer(unit: String?): String = when (unit) {
+    "l" -> stringResource(R.string.price_per_litre)
+    "gal" -> stringResource(R.string.price_per_gallon)
+    null -> stringResource(R.string.price_per_unit)
+    else -> stringResource(R.string.price_per, unit)
+}
+
+/** Fahrzeuge wie Traktoren zählen Stunden statt Kilometer. */
+private fun hourLabel(odometer: Int) = when (odometer) {
+    R.string.odometer_start -> R.string.hours_start
+    R.string.odometer_end -> R.string.hours_end
+    else -> R.string.hours
+}
+
 /** Ein tieferer Stand als der letzte ist erlaubt (Zähler getauscht, Nachtrag), aber meist ein Tippfehler. */
 @Composable
 private fun CounterField(
-    label: String, value: String, onChange: (String) -> Unit, vehicle: Vehicle, last: Long?,
+    label: Int, value: String, onChange: (String) -> Unit, vehicle: Vehicle, last: Long?,
     error: String? = null, hint: String? = null,
 ) {
     val parsed = Values.counter(value)
     val note = when {
-        value.isNotBlank() && parsed == null -> "Bitte eine ganze Zahl eingeben"
+        value.isNotBlank() && parsed == null -> stringResource(R.string.whole_number)
         error != null -> error
-        parsed != null && last != null && parsed < last -> "Tiefer als der letzte Stand (${Values.showCounter(last, vehicle.odo_unit)})"
+        parsed != null && last != null && parsed < last -> stringResource(R.string.below_last, Values.showCounter(last, vehicle.odo_unit))
         else -> null
     }
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(), singleLine = true, isError = note != null,
-        label = { Text(if (vehicle.odo_unit == "h") label.replace("Kilometerstand", "Stundenzähler") else label) },
+        label = { Text(stringResource(if (vehicle.odo_unit == "h") hourLabel(label) else label)) },
         suffix = { Text(Values.counterUnit(vehicle.odo_unit)) },
         supportingText = (note ?: hint)?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -419,7 +476,7 @@ private fun DecimalField(label: String, value: String, unit: String?, invalid: B
         value, onChange, Modifier.fillMaxWidth(), singleLine = true, isError = invalid,
         label = { Text(label) },
         suffix = unit?.let { { Text(it) } },
-        supportingText = (if (invalid) "Bitte eine gültige Zahl eingeben" else hint)?.let { { Text(it) } },
+        supportingText = (if (invalid) stringResource(R.string.valid_number) else hint)?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
     )
 }
@@ -456,7 +513,7 @@ private fun PlaceField(
     var options by remember { mutableStateOf(emptyList<String>()) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answer ->
         if (answer.values.any { it }) attempt++
-        else note = "Kein Zugriff auf den Standort. Erlauben unter Einstellungen → Apps → NextFleet."
+        else note = context.getString(R.string.location_denied)
     }
     LaunchedEffect(lifecycle, active, requested, typed, attempt, subject) {
         if (!(active || requested) || typed) return@LaunchedEffect
@@ -480,7 +537,7 @@ private fun PlaceField(
         OutlinedTextField(
             value, { typed = true; note = null; onChange(it.take(255)) }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(label) },
-            supportingText = (if (locating) "Standort wird ermittelt …" else note)?.let { { Text(it) } },
+            supportingText = (if (locating) stringResource(R.string.locating) else note)?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
         if (options.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -490,7 +547,7 @@ private fun PlaceField(
             typed = false
             requested = true
             if (Places.allowed(context)) attempt++ else ask.launch(Places.PERMISSIONS)
-        }) { Text("Aktuellen Standort einsetzen") }
+        }) { Text(stringResource(R.string.use_location)) }
     }
 }
 
@@ -516,11 +573,11 @@ private fun Choice(options: List<Pair<String, String>>, selected: String?, onSel
 @Composable
 private fun MomentField(label: String, at: Long?, error: String? = null, onChange: (Long) -> Unit) {
     val context = LocalContext.current
-    val note = error ?: if (inFuture(at)) "Liegt in der Zukunft" else null
+    val note = error ?: if (inFuture(at)) stringResource(R.string.in_future) else null
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$label: ${at?.let { showTime(it) } ?: "jetzt"}", Modifier.weight(1f))
-            TextButton({ pickMoment(context, at, onChange) }) { Text("Ändern") }
+            Text("$label: ${at?.let { showTime(it) } ?: stringResource(R.string.now)}", Modifier.weight(1f))
+            TextButton({ pickMoment(context, at, onChange) }) { Text(stringResource(R.string.change)) }
         }
         if (note != null) Text(note, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }

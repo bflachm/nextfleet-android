@@ -37,7 +37,7 @@ data class LoginPoll(val token: String, val endpoint: String)
 data class LoginStart(val poll: LoginPoll, val login: String)
 
 /** Login Flow v2 und die öffentliche OCS-API v1 von NextFleet. */
-class Api(client: OkHttpClient = OkHttpClient()) {
+class Api(private val texts: Texts, client: OkHttpClient = OkHttpClient()) {
     // Ohne Weiterleitungen: OkHttp macht aus einem umgeleiteten POST ein GET, und der Eintrag
     // gälte als gespeichert, obwohl ihn niemand geschrieben hat.
     private val http = client.newBuilder()
@@ -116,16 +116,16 @@ class Api(client: OkHttpClient = OkHttpClient()) {
 
     private fun explain(response: Response, reason: String?, message: String?): String = when {
         response.isRedirect ->
-            "Der Server leitet um nach ${response.header("Location")?.let { response.request.url.resolve(it)?.host } ?: "?"}. Bitte die endgültige Adresse verwenden."
-        reason == "units_changed" -> "Die Einheiten des Fahrzeugs wurden geändert. Bitte die Werte prüfen und neu erfassen."
-        reason == "end_below_start" -> "Der Endstand liegt unter dem Anfangsstand."
-        reason == "ends_in_future" -> "Das Fahrtende liegt in der Zukunft."
-        response.code == 401 -> "Die Anmeldung ist nicht mehr gültig."
-        response.code == 403 -> "Keine Berechtigung für dieses Fahrzeug."
-        response.code == 404 -> "Nicht gefunden. Ist NextFleet installiert und das Fahrzeug noch vorhanden?"
-        response.code == 429 -> "Zu viele Anfragen, bitte kurz warten."
-        response.code >= 500 -> "Der Server ist gerade nicht verfügbar (${response.code})."
-        else -> message ?: "Fehler ${response.code}"
+            texts(R.string.error_redirect, response.header("Location")?.let { response.request.url.resolve(it)?.host } ?: "?")
+        reason == "units_changed" -> texts(R.string.error_units)
+        reason == "end_below_start" -> texts(R.string.error_end_below_start)
+        reason == "ends_in_future" -> texts(R.string.error_ends_in_future)
+        response.code == 401 -> texts(R.string.error_401)
+        response.code == 403 -> texts(R.string.error_403)
+        response.code == 404 -> texts(R.string.error_404)
+        response.code == 429 -> texts(R.string.error_429)
+        response.code >= 500 -> texts(R.string.error_5xx, response.code)
+        else -> message ?: texts(R.string.error_other, response.code)
     }
 
     /** Eine Antwort, die nicht nach API aussieht (etwa ein WLAN-Portal), zählt als Verbindungsfehler. */

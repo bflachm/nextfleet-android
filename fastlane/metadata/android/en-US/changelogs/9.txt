@@ -1,0 +1,1 @@
+* User interface in English and German, can be switched in the menu under “Language”

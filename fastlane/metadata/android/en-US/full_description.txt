@@ -1,12 +1,13 @@
 Log trips and fuel stops on the road and send them to the NextFleet app on your own Nextcloud.
 
-<b>Requires</b> a Nextcloud with the NextFleet app 1.0 or later and at least one vehicle you may log entries for. The user interface is in German only for now.
+<b>Requires</b> a Nextcloud with the NextFleet app 1.0 or later and at least one vehicle you may log entries for.
 
 <b>Features</b>
 * Log a trip with odometer readings, start, destination, category and purpose
 * Log a fuel stop or charge with the amount and either the total or the unit price
 * Optionally fill in start, destination and station from your location
 * Works offline, entries are sent later
+* In English and German, can be switched in the menu
 * Sign in through the browser with a separate app password
 
 <b>Privacy</b>

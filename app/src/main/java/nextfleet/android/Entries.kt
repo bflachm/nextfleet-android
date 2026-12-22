@@ -11,13 +11,16 @@ import kotlinx.serialization.json.putJsonObject
 import java.util.UUID
 
 /** Baut die Einträge genau so, wie `POST /vehicles/{uuid}/trips` und `…/energy` sie erwarten. */
-object Entries {
+class Entries(private val texts: Texts) {
     fun trip(
         vehicle: Vehicle, open: OpenTrip, endOdo: Long, ended: Moment, category: String,
         from: String, to: String, purpose: String,
     ): Pending = pending(
         "trips", vehicle,
-        "Fahrt ${Values.showCounter(open.startOdo, vehicle.odo_unit)} – ${Values.showCounter(endOdo, vehicle.odo_unit)}",
+        texts(
+            R.string.summary_trip, vehicle.title,
+            Values.showCounter(open.startOdo, vehicle.odo_unit), Values.showCounter(endOdo, vehicle.odo_unit),
+        ),
     ) {
         moment("started_at", open.started)
         moment("ended_at", ended)
@@ -35,8 +38,11 @@ object Entries {
         fullTank: Boolean, station: String, filled: Moment,
     ): Pending = pending(
         "energy", vehicle,
-        "${Values.energyName(energy)} ${Values.showAmount(amount, Values.amountUnit(vehicle, energy))}, " +
-            "${Values.showCents(totalCents, vehicle.currency)} bei ${Values.showCounter(odo, vehicle.odo_unit)}",
+        texts(
+            R.string.summary_fill_up, vehicle.title, Values.energyLabel(energy)?.let { texts(it) } ?: energy,
+            Values.showAmount(amount, Values.amountUnit(vehicle, energy)), Values.showCents(totalCents, vehicle.currency),
+            Values.showCounter(odo, vehicle.odo_unit),
+        ),
     ) {
         moment("filled_at", filled)
         put("energy", energy)
@@ -63,7 +69,7 @@ object Entries {
             put("client_uuid", id)
             fields()
         }
-        return Pending(id, route, vehicle.uuid, "${vehicle.title}: $summary", body)
+        return Pending(id, route, vehicle.uuid, summary, body)
     }
 
     private fun JsonObjectBuilder.moment(name: String, moment: Moment) {

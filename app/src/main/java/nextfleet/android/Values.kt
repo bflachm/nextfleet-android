@@ -3,6 +3,7 @@
 
 package nextfleet.android
 
+import androidx.annotation.StringRes
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormatSymbols
@@ -57,12 +58,6 @@ object Values {
     fun typed(value: Long, digits: Int): String =
         BigDecimal.valueOf(value, digits).toPlainString().replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
 
-    fun unitName(unit: String?) = when (unit) {
-        "l" -> "Liter"
-        "gal" -> "Gallone"
-        null -> "Einheit"
-        else -> unit
-    }
 
     private fun decimal(value: BigDecimal, min: Int, max: Int = min): String =
         NumberFormat.getNumberInstance().apply {
@@ -86,15 +81,17 @@ object Values {
         else -> if (vehicle.volume_unit == "l") "l" else "gal"
     }
 
-    fun energyName(energy: String) = when (energy) {
-        "petrol" -> "Benzin"
-        "diesel" -> "Diesel"
-        "lpg" -> "Autogas (LPG)"
-        "cng" -> "Erdgas (CNG)"
-        "electric" -> "Strom"
-        else -> energy
+    /** `null` für einen Treibstoff, den diese Version nicht kennt. */
+    @StringRes
+    fun energyLabel(energy: String): Int? = when (energy) {
+        "petrol" -> R.string.petrol
+        "diesel" -> R.string.diesel
+        "lpg" -> R.string.lpg
+        "cng" -> R.string.cng
+        "electric" -> R.string.electric
+        else -> null
     }
 
     val ENERGIES = listOf("petrol", "diesel", "lpg", "cng", "electric")
-    val CATEGORIES = listOf("business" to "Geschäftlich", "private" to "Privat", "commute" to "Arbeitsweg")
+    val CATEGORIES = listOf("business" to R.string.business, "private" to R.string.private_trip, "commute" to R.string.commute)
 }

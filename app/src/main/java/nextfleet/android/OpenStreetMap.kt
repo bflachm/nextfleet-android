@@ -23,6 +23,7 @@ import kotlin.math.hypot
  * (https://photon.komoot.io, ohne Schlüssel, für massvolle Nutzung frei).
  */
 class OpenStreetMap(
+    private val texts: Texts,
     private val endpoint: HttpUrl = "https://photon.komoot.io/reverse".toHttpUrl(),
     client: OkHttpClient = OkHttpClient(),
 ) {
@@ -87,7 +88,7 @@ class OpenStreetMap(
         val url = endpoint.newBuilder()
             .addQueryParameter("lat", String.format(Locale.ROOT, "%.5f", lat))
             .addQueryParameter("lon", String.format(Locale.ROOT, "%.5f", lon))
-            .addQueryParameter("lang", "de")
+            .addQueryParameter("lang", texts(R.string.map_language))
             .apply(parameters)
             .build()
         val request = Request.Builder().url(url).header("User-Agent", "NextFleet (Android)").build()

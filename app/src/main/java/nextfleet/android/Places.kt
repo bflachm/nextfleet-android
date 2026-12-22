@@ -43,33 +43,35 @@ object Places {
 
     /** Adresse der jetzigen Position; ist der Adressdienst nicht erreichbar, ihre Koordinaten. */
     suspend fun address(context: Context, map: OpenStreetMap): Lookup {
-        val location = locate(context) ?: return NOT_LOCATED
+        val location = locate(context) ?: return notLocated(context)
         val address = try {
             map.address(location.latitude, location.longitude, location.accuracy <= STREET_ACCURACY_METRES)
         } catch (_: IOException) {
             null
         }
-        if (address != null) return Lookup(listOf(address), CREDIT)
+        if (address != null) return Lookup(listOf(address), context.getString(R.string.map_credit))
         val coordinates = String.format(Locale.ROOT, "%.5f, %.5f", location.latitude, location.longitude)
-        return Lookup(listOf(coordinates), "Adresse nicht gefunden, darum die Koordinaten.")
+        return Lookup(listOf(coordinates), context.getString(R.string.address_not_found))
     }
 
     /** Tankstellen in der Nähe. Ohne Treffer die Adresse, an der das Gerät steht. */
     suspend fun stations(context: Context, map: OpenStreetMap, electric: Boolean): Lookup {
-        val location = locate(context) ?: return NOT_LOCATED
-        val what = if (electric) "Ladestation" else "Tankstelle"
+        val location = locate(context) ?: return notLocated(context)
         return try {
             val names = map.stations(location.latitude, location.longitude, electric)
-            if (names.isNotEmpty()) return Lookup(names, CREDIT)
+            if (names.isNotEmpty()) return Lookup(names, context.getString(R.string.map_credit))
             val address = map.address(location.latitude, location.longitude, location.accuracy <= STREET_ACCURACY_METRES)
-            Lookup(listOfNotNull(address), "Keine $what in der Nähe gefunden" + if (address != null) ", darum die Adresse. $CREDIT" else ".")
+            val note = when {
+                address != null -> if (electric) R.string.no_charger_address else R.string.no_station_address
+                else -> if (electric) R.string.no_charger else R.string.no_station
+            }
+            Lookup(listOfNotNull(address), context.getString(note))
         } catch (_: IOException) {
-            Lookup(emptyList(), "Die Suche nach der $what ist gerade nicht erreichbar.")
+            Lookup(emptyList(), context.getString(R.string.station_search_failed))
         }
     }
 
-    private const val CREDIT = "Daten: © OpenStreetMap-Mitwirkende"
-    private val NOT_LOCATED = Lookup(emptyList(), "Standort nicht gefunden. Ist die Ortung eingeschaltet?")
+    private fun notLocated(context: Context) = Lookup(emptyList(), context.getString(R.string.location_not_found))
 
     /**
      * Misst, bis eine Position genau genug ist, höchstens zehn Sekunden; dann gilt die genaueste.

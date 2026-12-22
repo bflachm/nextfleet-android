@@ -23,6 +23,8 @@ class NextFleetTest {
     private val golf = Vehicle("v1", display_name = "Golf", odo_value = 1000, currency = "CHF", may = listOf("view", "log"))
     private val store = MemoryStore()
     private var scheduled = 0
+    private val texts = Texts { id, _ -> "text $id" }
+    private val entries = Entries(texts)
     private lateinit var repository: Repository
 
     private class MemoryStore : Store {
@@ -38,7 +40,7 @@ class NextFleetTest {
         server.start()
         store.savedAccount = Account(server.url("/cloud").toString(), "anna", "geheim")
         store.savedState = AppState(vehicles = listOf(golf), selected = "v1")
-        repository = Repository(store, Api()) { scheduled++ }
+        repository = Repository(store, Api(texts)) { scheduled++ }
     }
 
     @After fun stop() = server.close()
@@ -46,7 +48,7 @@ class NextFleetTest {
     private fun answer(code: Int, data: String) =
         server.enqueue(MockResponse(code = code, body = """{"ocs":{"meta":{"message":""},"data":$data}}"""))
 
-    private fun trip() = Entries.trip(
+    private fun trip() = entries.trip(
         golf, OpenTrip("v1", 1000, Moment(1_782_900_000, "Europe/Zurich")), 1042,
         Moment(1_782_903_600, "Europe/Zurich"), "business", " Bern ", "", "Kunde",
     )
@@ -68,7 +70,7 @@ class NextFleetTest {
 
     private fun map(vararg features: String): OpenStreetMap {
         server.enqueue(MockResponse(body = """{"features":[${features.joinToString()}]}"""))
-        return OpenStreetMap(server.url("/reverse"))
+        return OpenStreetMap(texts, server.url("/reverse"))
     }
 
     @Test fun `Adresse mit Hausnummer vor dem Laden ohne`() = runBlocking {
@@ -130,14 +132,14 @@ class NextFleetTest {
     }
 
     @Test fun `Tankstopp entspricht der API`() {
-        val body = Entries.fillUp(golf, 1020, "petrol", 42_350, 7990, null, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
+        val body = entries.fillUp(golf, 1020, "petrol", 42_350, 7990, null, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
         assertEquals(42_350L, body["amount"]!!.jsonPrimitive.long)
         assertEquals(7990L, body["total"]!!.jsonPrimitive.long)
         assertEquals(1020L, body["odo"]!!.jsonPrimitive.long)
         assertEquals("l", body["units"]!!.jsonObject["volume_unit"]!!.jsonPrimitive.content)
         assertFalse("station" in body)
         assertFalse("unit_price" in body)
-        val typed = Entries.fillUp(golf, 1020, "petrol", 42_350, 7992, 1887, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
+        val typed = entries.fillUp(golf, 1020, "petrol", 42_350, 7992, 1887, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
         assertEquals(1887L, typed["unit_price"]!!.jsonPrimitive.long)
         assertEquals(7992L, typed["total"]!!.jsonPrimitive.long)
     }
@@ -171,7 +173,7 @@ class NextFleetTest {
         repository.enqueue(second, 2)
         assertTrue(repository.flush())
         assertEquals(1000L, store.savedState.vehicle!!.odo_value)
-        assertEquals("Der Endstand liegt unter dem Anfangsstand.", store.savedState.outbox.single().refused)
+        assertEquals(texts(R.string.error_end_below_start), store.savedState.outbox.single().refused)
     }
 
     @Test fun `Umleitung und fremde Antwort gelten nicht als gespeichert`() = runBlocking {
@@ -207,7 +209,7 @@ class NextFleetTest {
         server.enqueue(MockResponse(body = """{"poll":{"token":"t","endpoint":"${base}login/v2/poll"},"login":"${base}login/v2/flow/x"}"""))
         server.enqueue(MockResponse(code = 404, body = "[]"))
         server.enqueue(MockResponse(body = """{"server":"https://cloud.example.ch","loginName":"anna","appPassword":"p"}"""))
-        val api = Api()
+        val api = Api(texts)
         val start = api.startLogin(base)
         assertEquals("/cloud/index.php/login/v2", server.takeRequest().url.encodedPath)
         assertNull(api.pollLogin(base, start.poll))

@@ -27,8 +27,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class NextFleetApp : Application() {
-    val api = Api()
-    val map = OpenStreetMap()
+    val texts = Texts { id, args -> Language.wrap(this).getString(id, *args) }
+    val api = Api(texts)
+    val map = OpenStreetMap(texts)
     val repository by lazy { Repository(PrefsStore(this), api) { SendWorker.schedule(this) } }
 }
 

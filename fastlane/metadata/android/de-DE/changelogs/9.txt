@@ -1,0 +1,1 @@
+* Oberfläche auf Deutsch und Englisch, umschaltbar im Menü unter «Sprache»

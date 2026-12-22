@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // versionCode steigt mit jeder weitergegebenen APK, sonst lehnt Android das Update ab.
-        versionCode = 8
-        versionName = "1.0.0-beta.8"
+        versionCode = 9
+        versionName = "1.0.0-beta.9"
     }
     buildTypes {
         release {
@@ -28,6 +28,10 @@ android {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+    // Sonst mischen Bibliotheken Texte in Sprachen ein, die die App nicht hat.
+    androidResources {
+        localeFilters += listOf("en", "de")
     }
     buildFeatures {
         compose = true
