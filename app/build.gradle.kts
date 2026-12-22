@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // versionCode steigt mit jeder weitergegebenen APK, sonst lehnt Android das Update ab.
-        versionCode = 10
-        versionName = "1.0.0-beta.10"
+        versionCode = 11
+        versionName = "1.0.0-beta.11"
     }
     buildTypes {
         release {

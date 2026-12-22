@@ -1,0 +1,1 @@
+* Switch the phone light on and off in the QR scanner

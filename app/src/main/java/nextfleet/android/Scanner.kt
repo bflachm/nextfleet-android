@@ -13,6 +13,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.InitializationException
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.TorchState
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -21,6 +22,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asExecutor
@@ -69,6 +73,8 @@ fun ScannerDialog(onVehicle: (String) -> Unit, onFailed: () -> Unit, onClose: ()
     val failed by rememberUpdatedState(onFailed)
     var surface by remember { mutableStateOf<SurfaceRequest?>(null) }
     var other by remember { mutableStateOf(false) }
+    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    var torch by remember { mutableStateOf(false) }
 
     LaunchedEffect(owner) {
         val found = CompletableDeferred<String>()
@@ -86,11 +92,15 @@ fun ScannerDialog(onVehicle: (String) -> Unit, onFailed: () -> Unit, onClose: ()
             val uuid = Sticker.vehicleUuid(text)
             if (uuid != null) found.complete(uuid) else launch { other = true }
         }
+        // Der gemeldete Zustand statt des getippten: Das System löscht die Lampe auch selbst, etwa im Hintergrund.
+        val watchTorch = Observer<Int> { torch = it == TorchState.ON }
         var provider: ProcessCameraProvider? = null
         try {
             provider = ProcessCameraProvider.awaitInstance(context)
             val back = CameraSelector.DEFAULT_BACK_CAMERA
-            provider.bindToLifecycle(owner, if (provider.hasCamera(back)) back else CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+            val bound = provider.bindToLifecycle(owner, if (provider.hasCamera(back)) back else CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+            bound.cameraInfo.torchState.observe(owner, watchTorch)
+            camera = bound
             vehicle(found.await())
         } catch (_: InitializationException) {
             failed()
@@ -100,6 +110,8 @@ fun ScannerDialog(onVehicle: (String) -> Unit, onFailed: () -> Unit, onClose: ()
             failed()
         } finally {
             analysis.clearAnalyzer()
+            camera?.cameraInfo?.torchState?.removeObserver(watchTorch)
+            camera = null
             provider?.unbind(preview, analysis)
         }
     }
@@ -114,7 +126,15 @@ fun ScannerDialog(onVehicle: (String) -> Unit, onFailed: () -> Unit, onClose: ()
                         stringResource(R.string.scan_other), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         color = MaterialTheme.colorScheme.error,
                     )
-                    TextButton(onClose, Modifier.align(Alignment.End)) { Text(stringResource(R.string.cancel)) }
+                    Row(Modifier.fillMaxWidth()) {
+                        camera?.takeIf { it.cameraInfo.hasFlashUnit() }?.let {
+                            TextButton({ it.cameraControl.enableTorch(!torch) }) {
+                                Text(stringResource(if (torch) R.string.torch_off else R.string.torch_on))
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClose) { Text(stringResource(R.string.cancel)) }
+                    }
                 }
             }
         }

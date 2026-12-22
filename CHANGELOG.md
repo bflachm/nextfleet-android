@@ -2,6 +2,10 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.11 – 2026-12-22
+
+- Handylampe im QR-Scanner ein- und ausschalten.
+
 ## 1.0.0-beta.10 – 2026-12-22
 
 - Fahrzeug mit dem QR-Aufkleber wählen, den NextFleet zu jedem Fahrzeug druckt. Die App fragt dafür

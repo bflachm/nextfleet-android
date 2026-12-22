@@ -126,6 +126,8 @@
     <string name="map_language">en</string>
     <string name="scan">Scan QR sticker</string>
     <string name="scan_hint">Point the camera at the QR sticker of the vehicle.</string>
+    <string name="torch_on">Light on</string>
+    <string name="torch_off">Light off</string>
     <string name="scan_other">This is not a NextFleet QR sticker.</string>
     <string name="scan_unknown">This vehicle is not among those you may log entries for.</string>
     <string name="scan_unverified">This vehicle is not in the list, and the server cannot be reached.</string>
