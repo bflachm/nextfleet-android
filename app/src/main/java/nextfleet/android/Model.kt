@@ -1,0 +1,82 @@
+package nextfleet.android
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import java.time.Instant
+import java.time.ZoneId
+
+/** Ein Fahrzeug, wie `GET /vehicles` es liefert, beschränkt auf die hier benötigten Felder. */
+@Serializable
+data class Vehicle(
+    val uuid: String,
+    val plate: String? = null,
+    val manufacturer: String? = null,
+    val model: String? = null,
+    val display_name: String? = null,
+    val energy_types: List<String>? = null,
+    val odo_value: Long? = null,
+    val odo_unit: String = "km",
+    val volume_unit: String = "l",
+    val gas_unit: String = "kg",
+    val currency: String? = null,
+    val logbook_mode: Boolean? = null,
+    val lifecycle: String = "active",
+    val deleted_at: Long? = null,
+    val may: List<String> = emptyList(),
+) {
+    val title: String
+        get() = display_name?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(manufacturer, model).joinToString(" ").takeIf { it.isNotBlank() }
+            ?: plate?.takeIf { it.isNotBlank() }
+            ?: "Fahrzeug"
+
+    /** Nur Fahrzeuge, für die der Benutzer Einträge erfassen darf. */
+    val loggable: Boolean
+        get() = "log" in may && lifecycle != "disposed" && deleted_at == null
+}
+
+/** Ein Zeitpunkt mit der Zone, in der er erfasst wurde: Der Server speichert beides. */
+@Serializable
+data class Moment(val at: Long, val zone: String) {
+    val offsetMinutes: Int
+        get() = ZoneId.of(zone).rules.getOffset(Instant.ofEpochSecond(at)).totalSeconds / 60
+
+    companion object {
+        fun now() = Moment(Instant.now().epochSecond, ZoneId.systemDefault().id)
+    }
+}
+
+/** Eine angetretene Fahrt. Die API kennt nur beendete, deshalb bleibt sie bis zum Ende lokal. */
+@Serializable
+data class OpenTrip(val vehicleUuid: String, val startOdo: Long, val started: Moment, val from: String = "")
+
+/** Ein Eintrag, den der Server noch nicht bestätigt hat. */
+@Serializable
+data class Pending(
+    /** Zugleich die `client_uuid`: Erneutes Senden legt keinen zweiten Eintrag an. */
+    val id: String,
+    /** Letzter Teil des Pfads: `trips` oder `energy`. */
+    val route: String,
+    val vehicleUuid: String,
+    val summary: String,
+    val body: JsonObject,
+    /** Gesetzt, wenn der Server den Eintrag abgelehnt hat; dann wird er nicht automatisch wiederholt. */
+    val refused: String? = null,
+)
+
+@Serializable
+data class Account(val server: String, val loginName: String, val appPassword: String)
+
+@Serializable
+data class AppState(
+    val vehicles: List<Vehicle> = emptyList(),
+    val selected: String? = null,
+    val openTrips: List<OpenTrip> = emptyList(),
+    val outbox: List<Pending> = emptyList(),
+    val lastCategory: String? = null,
+    /** Der Server hat das App-Passwort abgewiesen: neu anmelden, Daten bleiben. */
+    val signInExpired: Boolean = false,
+) {
+    val vehicle: Vehicle? get() = vehicles.find { it.uuid == selected }
+    val openTrip: OpenTrip? get() = openTrips.find { it.vehicleUuid == selected }
+}

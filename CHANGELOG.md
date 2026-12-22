@@ -1,0 +1,27 @@
+# Changelog
+
+Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
+
+## 1.0.0-beta.5 – 2026-12-22
+
+- Versionsnamen kennzeichnen die App als Beta.
+- Das Menü zeigt die installierte Version.
+
+## 1.0.0-beta.4 (1.2.1) – 2026-12-22
+
+- Ohne Tankstelle in der Nähe wird die Adresse eingesetzt.
+- Icon im Blau der Nextcloud-App.
+
+## 1.0.0-beta.3 (1.2.0) – 2026-12-22
+
+- Name der Tankstelle oder Ladestation am Standort.
+- Adressen kommen aus OpenStreetMap statt vom Adressdienst des Geräts.
+- Behoben: Kurz nach dem Anhalten konnte ein alter Standort eingetragen werden.
+
+## 1.0.0-beta.2 (1.1.0) – 2026-12-22
+
+- Start und Ziel einer Fahrt werden über den Standort ausgefüllt.
+
+## 1.0.0-beta.1 (1.0.0) – 2026-12-22
+
+- Anmeldung an Nextcloud, Fahrzeugauswahl, Fahrten und Tankstopps, Senden nach Netzausfall.

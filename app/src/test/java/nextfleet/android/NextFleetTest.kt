@@ -1,0 +1,202 @@
+package nextfleet.android
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class NextFleetTest {
+    private val server = MockWebServer()
+    private val golf = Vehicle("v1", display_name = "Golf", odo_value = 1000, currency = "CHF", may = listOf("view", "log"))
+    private val store = MemoryStore()
+    private var scheduled = 0
+    private lateinit var repository: Repository
+
+    private class MemoryStore : Store {
+        var savedState = AppState()
+        var savedAccount: Account? = null
+        override fun loadState() = savedState
+        override fun saveState(state: AppState) { savedState = state }
+        override fun loadAccount() = savedAccount
+        override fun saveAccount(account: Account?) { savedAccount = account }
+    }
+
+    @Before fun start() {
+        server.start()
+        store.savedAccount = Account(server.url("/cloud").toString(), "anna", "geheim")
+        store.savedState = AppState(vehicles = listOf(golf), selected = "v1")
+        repository = Repository(store, Api()) { scheduled++ }
+    }
+
+    @After fun stop() = server.close()
+
+    private fun answer(code: Int, data: String) =
+        server.enqueue(MockResponse(code = code, body = """{"ocs":{"meta":{"message":""},"data":$data}}"""))
+
+    private fun trip() = Entries.trip(
+        golf, OpenTrip("v1", 1000, Moment(1_782_900_000, "Europe/Zurich")), 1042,
+        Moment(1_782_903_600, "Europe/Zurich"), "business", " Bern ", "", "Kunde",
+    )
+
+    @Test fun zahlen() {
+        assertEquals(45230L, Values.counter("45'230"))
+        assertNull(Values.counter("45.2"))
+        assertNull(Values.counter(""))
+        assertEquals(42_350L, Values.thousandths("42,35"))
+        assertNull(Values.thousandths("0"))
+        assertEquals(7990L, Values.cents("79.90"))
+        assertEquals(123450L, Values.cents("1’234.5"))
+        assertNull(Values.cents("79.905"))
+        assertNull(Values.cents("1.234,50"))
+    }
+
+    private fun feature(lon: Double, lat: Double, properties: String) =
+        """{"properties":{$properties},"geometry":{"coordinates":[$lon,$lat]}}"""
+
+    private fun map(vararg features: String): OpenStreetMap {
+        server.enqueue(MockResponse(body = """{"features":[${features.joinToString()}]}"""))
+        return OpenStreetMap(server.url("/reverse"))
+    }
+
+    @Test fun `Adresse mit Hausnummer vor dem Laden ohne`() = runBlocking {
+        val shop = feature(7.44438, 46.94697, """"type":"house","name":"Laden","street":"Gasse","postcode":"3011","city":"Bern"""")
+        val house = feature(7.44460, 46.94697, """"type":"house","street":"Bundesplatz","housenumber":"3","postcode":"3005","city":"Bern"""")
+        assertEquals("Bundesplatz 3, 3005 Bern", map(shop, house).address(46.94697, 7.44437, true))
+        assertEquals("3005 Bern", map(shop, house).address(46.94697, 7.44437, false))
+        assertEquals("Gasse, 3011 Bern", map(shop).address(46.94697, 7.44437, true))
+        val street = feature(7.44438, 46.94697, """"type":"street","name":"Weg","city":"Bern"""")
+        assertEquals("Weg, Bern", map(street).address(46.94697, 7.44437, true))
+        assertNull(map().address(46.94697, 7.44437, true))
+    }
+
+    @Test fun `nur Tankstellen in Gehweite, die naechste zuerst`() = runBlocking {
+        val far = feature(7.4333135, 46.9562541, """"name":"Zu weit"""")
+        val second = feature(7.4332051, 46.9546702, """"name":"Migrol"""")
+        val first = feature(7.4333135, 46.9542541, """"name":"Ruedi Rüssel"""")
+        val unnamed = feature(7.4333135, 46.9552, """"street":"Mittelstrasse","housenumber":"5","postcode":"3012","city":"Bern"""")
+        val names = map(far, unnamed, second, first).stations(46.9542, 7.4333, electric = false)
+        assertEquals(listOf("Ruedi Rüssel", "Migrol", "Mittelstrasse 5, 3012 Bern"), names)
+        assertEquals("amenity:fuel", server.takeRequest().url.queryParameter("osm_tag"))
+    }
+
+    @Test fun `Fahrt einer aelteren Version bleibt lesbar`() {
+        val old = """{"openTrips":[{"vehicleUuid":"v1","startOdo":5,"started":{"at":1,"zone":"UTC"}}]}"""
+        assertEquals("", Api.JSON.decodeFromString<AppState>(old).openTrips.single().from)
+    }
+
+    @Test fun serveradressen() {
+        fun url(text: String, debug: Boolean = false) = Api.serverUrl(text, debug)?.toString()
+        assertEquals("https://cloud.example.ch/", url(" cloud.example.ch "))
+        assertEquals("https://example.ch/nextcloud/", url("https://example.ch/nextcloud/index.php/apps/nextfleet"))
+        assertNull(url("http://cloud.example.ch"))
+        assertNull(url("http://10.0.2.2:8080"))
+        assertEquals("http://10.0.2.2:8080/", url("http://10.0.2.2:8080", debug = true))
+        assertNull(url("nicht gültig"))
+    }
+
+    @Test fun `Fahrt entspricht der API`() = runBlocking {
+        val entry = trip()
+        answer(201, """{"uuid":"${entry.id}"}""")
+        repository.enqueue(entry, 1042)
+        assertTrue(repository.flush())
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/cloud/ocs/v2.php/apps/nextfleet/api/v1/vehicles/v1/trips", request.url.encodedPath)
+        assertEquals("true", request.headers["OCS-APIRequest"])
+        assertTrue(request.headers["Authorization"]!!.startsWith("Basic "))
+        val body = Api.JSON.parseToJsonElement(request.body!!.utf8()).jsonObject
+        assertEquals(1000L, body["start_odo"]!!.jsonPrimitive.long)
+        assertEquals(1042L, body["end_odo"]!!.jsonPrimitive.long)
+        assertEquals(120L, body["started_at_off"]!!.jsonPrimitive.long)
+        assertEquals("Bern", body["from_label"]!!.jsonPrimitive.content)
+        assertFalse("to_label" in body)
+        assertFalse("distance" in body)
+        assertTrue(store.savedState.outbox.isEmpty())
+        assertEquals(1042L, store.savedState.vehicle!!.odo_value)
+    }
+
+    @Test fun `Tankstopp entspricht der API`() {
+        val body = Entries.fillUp(golf, 1020, "petrol", 42_350, 7990, true, "", Moment(1_782_900_000, "Europe/Zurich")).body
+        assertEquals(42_350L, body["amount"]!!.jsonPrimitive.long)
+        assertEquals(7990L, body["total"]!!.jsonPrimitive.long)
+        assertEquals(1020L, body["odo"]!!.jsonPrimitive.long)
+        assertEquals("l", body["units"]!!.jsonObject["volume_unit"]!!.jsonPrimitive.content)
+        assertFalse("station" in body)
+    }
+
+    @Test fun `ohne Server bleibt der Eintrag und geht mit derselben uuid erneut`() = runBlocking {
+        val entry = trip()
+        answer(503, "[]")
+        answer(200, """{"uuid":"${entry.id}"}""")
+        repository.enqueue(entry, 1042)
+        assertEquals(1, scheduled)
+        assertFalse(repository.flush())
+        assertNull(store.savedState.outbox.single().refused)
+        assertTrue(repository.flush())
+        assertEquals(server.takeRequest().body, server.takeRequest().body)
+        assertTrue(store.savedState.outbox.isEmpty())
+    }
+
+    @Test fun `abgelehnter Eintrag blockiert die folgenden nicht`() = runBlocking {
+        val (first, second) = trip() to trip()
+        answer(400, """{"message":"end_odo is below start_odo","reason":"end_below_start"}""")
+        answer(201, """{"uuid":"${second.id}"}""")
+        repository.enqueue(first, 1)
+        repository.enqueue(second, 2)
+        assertTrue(repository.flush())
+        assertEquals(1000L, store.savedState.vehicle!!.odo_value)
+        assertEquals("Der Endstand liegt unter dem Anfangsstand.", store.savedState.outbox.single().refused)
+    }
+
+    @Test fun `Umleitung und fremde Antwort gelten nicht als gespeichert`() = runBlocking {
+        repository.enqueue(trip(), 1042)
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/login").build())
+        assertFalse(repository.flush())
+        server.enqueue(MockResponse(body = "<html>WLAN-Portal</html>"))
+        assertFalse(repository.flush())
+        assertEquals(1, store.savedState.outbox.size)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun `abgelaufene Anmeldung behaelt Eintraege und nimmt nur dasselbe Konto`() = runBlocking {
+        repository.enqueue(trip(), 1042)
+        answer(401, "[]")
+        assertFalse(repository.flush())
+        assertTrue(store.savedState.signInExpired)
+        assertFalse(repository.signIn(store.savedAccount!!.copy(loginName = "beat")))
+        assertTrue(repository.signIn(store.savedAccount!!.copy(appPassword = "neu")))
+        assertFalse(store.savedState.signInExpired)
+        assertEquals(1, store.savedState.outbox.size)
+    }
+
+    @Test fun `nur Fahrzeuge mit Schreibrecht`() = runBlocking {
+        answer(200, """[{"uuid":"v1","display_name":"Golf","may":["view","log"],"neu":1},
+            {"uuid":"v2","may":["view"]},{"uuid":"v3","may":["log"],"lifecycle":"disposed"}]""")
+        repository.refresh()
+        assertEquals(listOf("v1"), store.savedState.vehicles.map { it.uuid })
+    }
+
+    @Test fun anmeldung() = runBlocking {
+        val base = server.url("/cloud/")
+        server.enqueue(MockResponse(body = """{"poll":{"token":"t","endpoint":"${base}login/v2/poll"},"login":"${base}login/v2/flow/x"}"""))
+        server.enqueue(MockResponse(code = 404, body = "[]"))
+        server.enqueue(MockResponse(body = """{"server":"https://cloud.example.ch","loginName":"anna","appPassword":"p"}"""))
+        val api = Api()
+        val start = api.startLogin(base)
+        assertEquals("/cloud/index.php/login/v2", server.takeRequest().url.encodedPath)
+        assertNull(api.pollLogin(base, start.poll))
+        assertNotNull(api.pollLogin(base, start.poll))
+        assertEquals("token=t", server.takeRequest().body!!.utf8())
+    }
+}

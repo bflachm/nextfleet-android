@@ -1,0 +1,73 @@
+package nextfleet.android
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import java.util.UUID
+
+/** Baut die Einträge genau so, wie `POST /vehicles/{uuid}/trips` und `…/energy` sie erwarten. */
+object Entries {
+    fun trip(
+        vehicle: Vehicle, open: OpenTrip, endOdo: Long, ended: Moment, category: String,
+        from: String, to: String, purpose: String,
+    ): Pending = pending(
+        "trips", vehicle,
+        "Fahrt ${Values.showCounter(open.startOdo, vehicle.odo_unit)} – ${Values.showCounter(endOdo, vehicle.odo_unit)}",
+    ) {
+        moment("started_at", open.started)
+        moment("ended_at", ended)
+        put("start_odo", open.startOdo)
+        put("end_odo", endOdo)
+        put("category", category)
+        text("from_label", from)
+        text("to_label", to)
+        text("purpose", purpose)
+        putJsonObject("units") { put("odo_unit", vehicle.odo_unit) }
+    }
+
+    fun fillUp(
+        vehicle: Vehicle, odo: Long, energy: String, amount: Long, totalCents: Long,
+        fullTank: Boolean, station: String, filled: Moment,
+    ): Pending = pending(
+        "energy", vehicle,
+        "${Values.energyName(energy)} ${Values.showAmount(amount, Values.amountUnit(vehicle, energy))}, " +
+            "${Values.showCents(totalCents, vehicle.currency)} bei ${Values.showCounter(odo, vehicle.odo_unit)}",
+    ) {
+        moment("filled_at", filled)
+        put("energy", energy)
+        put("amount", amount)
+        put("total", totalCents)
+        put("odo", odo)
+        put("full_tank", fullTank)
+        text("station", station)
+        putJsonObject("units") {
+            put("odo_unit", vehicle.odo_unit)
+            when (energy) {
+                "electric" -> Unit
+                "cng" -> put("gas_unit", vehicle.gas_unit)
+                else -> put("volume_unit", vehicle.volume_unit)
+            }
+        }
+    }
+
+    private fun pending(route: String, vehicle: Vehicle, summary: String, fields: JsonObjectBuilder.() -> Unit): Pending {
+        val id = UUID.randomUUID().toString()
+        val body: JsonObject = buildJsonObject {
+            put("client_uuid", id)
+            fields()
+        }
+        return Pending(id, route, vehicle.uuid, "${vehicle.title}: $summary", body)
+    }
+
+    private fun JsonObjectBuilder.moment(name: String, moment: Moment) {
+        put(name, moment.at)
+        put("${name}_off", moment.offsetMinutes)
+        put("${name}_tz", moment.zone)
+    }
+
+    private fun JsonObjectBuilder.text(name: String, value: String) {
+        value.trim().takeIf { it.isNotEmpty() }?.let { put(name, it) }
+    }
+}
