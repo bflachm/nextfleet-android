@@ -7,6 +7,7 @@ Erfasst Fahrten und Tankstopps unterwegs und sendet sie an die App NextFleet auf
 * Fahrt mit Kilometerstand, Start, Ziel, Kategorie und Zweck erfassen
 * Tankstopp oder Ladevorgang mit Menge und Gesamtpreis oder Preis pro Einheit
 * Start, Ziel und Tankstelle auf Wunsch über den Standort ausfüllen
+* Auf Wunsch Erinnerung an Antritt und Ende der Fahrt, sobald sich das Bluetooth des Autos verbindet oder trennt
 * Ohne Netz erfassen, gesendet wird später automatisch
 * Auf Deutsch und Englisch, im Menü umschaltbar
 * Anmeldung im Browser mit eigenem App-Passwort

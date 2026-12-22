@@ -7,6 +7,7 @@ Log trips and fuel stops on the road and send them to the NextFleet app on your 
 * Log a trip with odometer readings, start, destination, category and purpose
 * Log a fuel stop or charge with the amount and either the total or the unit price
 * Optionally fill in start, destination and station from your location
+* Optional reminder to start or end a trip when the car Bluetooth connects or disconnects
 * Works offline, entries are sent later
 * In English and German, can be switched in the menu
 * Sign in through the browser with a separate app password

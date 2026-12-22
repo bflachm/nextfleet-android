@@ -102,6 +102,12 @@ fun AppScreen(model: AppViewModel, openBrowser: (String) -> Unit) {
     LaunchedEffect(model) { model.messages.collect { snackbar.showSnackbar(it) } }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val notice by model.notice.collectAsStateWithLifecycle()
+    var shown by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(notice) {
+        // Nur beim Antippen der Mitteilung, nicht nach jeder Drehung.
+        notice?.takeIf { it.at != shown }?.let { shown = it.at; tab = 0 }
+    }
     val signedIn = account != null
 
     Scaffold(
@@ -134,11 +140,12 @@ fun AppScreen(model: AppViewModel, openBrowser: (String) -> Unit) {
                 state.vehicle?.let { vehicle ->
                     val open = state.openTrip
                     // Pro Fahrzeug und Fahrt ein eigenes Formular, damit keine Eingabe beim falschen landet.
-                    key(vehicle.uuid, tab, open) {
+                    val noticed = notice?.takeIf { it.vehicleUuid == vehicle.uuid && (it.prompt == Prompt.END) == (open != null) }?.at
+                    key(vehicle.uuid, tab, open, noticed) {
                         when {
                             tab == 1 -> FillUpForm(vehicle, open, model)
-                            open == null -> StartForm(vehicle, state.lastCategory, model)
-                            else -> EndForm(vehicle, open, state.lastCategory, model)
+                            open == null -> StartForm(vehicle, noticed, state.lastCategory, model)
+                            else -> EndForm(vehicle, open, noticed, state.lastCategory, model)
                         }
                     }
                 }
@@ -153,14 +160,26 @@ private fun Menu(state: AppState, signedIn: Boolean, model: AppViewModel) {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (Car.allowed(context)) linking = true else model.carDenied()
+    }
     IconButton({ open = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.menu)) }
     DropdownMenu(open, { open = false }) {
         if (signedIn) DropdownMenuItem({ Text(stringResource(R.string.refresh)) }, { open = false; model.sync() })
+        if (signedIn && state.vehicle != null && Car.present(context)) DropdownMenuItem(
+            { Text(stringResource(R.string.car_bluetooth)) },
+            { open = false; if (Car.allowed(context)) linking = true else ask.launch(Car.PERMISSIONS) },
+        )
         DropdownMenuItem({ Text(stringResource(R.string.language)) }, { open = false; choosing = true })
         if (signedIn) DropdownMenuItem({ Text(stringResource(R.string.sign_out)) }, { open = false; confirm = true })
         DropdownMenuItem({ Text(stringResource(R.string.version, BuildConfig.VERSION_NAME)) }, {}, enabled = false)
     }
     if (choosing) LanguageDialog { choosing = false }
+    if (linking) state.vehicle?.let { vehicle ->
+        CarDialog(vehicle, state.cars.entries.find { it.value == vehicle.uuid }?.key, { linking = false }) { model.linkCar(vehicle, it) }
+    }
     if (confirm) {
         val lost = listOfNotNull(
             state.outbox.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lost_entries, it, it) },
@@ -183,23 +202,51 @@ private fun LanguageDialog(onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.language)) },
         text = {
-            Column(Modifier.selectableGroup()) {
-                // Sprachen heissen in sich selbst, damit man auch aus der falschen zurückfindet.
-                listOf(null to stringResource(R.string.language_system), "de" to "Deutsch", "en" to "English").forEach { (tag, name) ->
-                    Row(
-                        Modifier.fillMaxWidth().selectable(tag == chosen, role = Role.RadioButton) {
-                            onClose()
-                            if (tag != chosen) {
-                                Language.choose(context, tag)
-                                activity?.recreate()
-                            }
-                        }.padding(vertical = 12.dp),
-                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                    ) {
-                        RadioButton(tag == chosen, null)
-                        Text(name)
-                    }
+            // Sprachen heissen in sich selbst, damit man auch aus der falschen zurückfindet.
+            Options(listOf(null to stringResource(R.string.language_system), "de" to "Deutsch", "en" to "English"), chosen) { tag ->
+                onClose()
+                if (tag != chosen) {
+                    Language.choose(context, tag)
+                    activity?.recreate()
                 }
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Options(options: List<Pair<String?, String>>, chosen: String?, onChoose: (String?) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        options.forEach { (id, name) ->
+            Row(
+                Modifier.fillMaxWidth().selectable(id == chosen, role = Role.RadioButton) { onChoose(id) }.padding(vertical = 12.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                RadioButton(id == chosen, null)
+                Text(name)
+            }
+        }
+    }
+}
+
+/** Verknüpft das Fahrzeug mit einem gekoppelten Bluetooth-Gerät, meist der Freisprechanlage. */
+@Composable
+private fun CarDialog(vehicle: Vehicle, linked: String?, onClose: () -> Unit, onLink: (String?) -> Unit) {
+    val context = LocalContext.current
+    val devices = remember { Car.paired(context) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.car_dialog_title, vehicle.title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (devices.isEmpty()) R.string.car_no_devices else R.string.car_dialog_text))
+                // Ein verknüpftes, zurzeit nicht sichtbares Gerät bleibt aufgeführt, damit es sich lösen lässt.
+                val missing = linked?.takeIf { address -> devices.none { it.address == address } }
+                if (devices.isNotEmpty() || missing != null) Options(
+                    listOf(null to stringResource(R.string.car_none)) + devices.map { it.address to it.name } + listOfNotNull(missing?.let { it to it }),
+                    linked,
+                ) { onLink(it); onClose() }
             }
         },
         confirmButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
@@ -299,9 +346,9 @@ private fun vehicleLabel(vehicle: Vehicle) =
     listOfNotNull(vehicle.title, vehicle.plate?.takeIf { it.isNotBlank() && it != vehicle.title }).joinToString(" · ")
 
 @Composable
-private fun StartForm(vehicle: Vehicle, lastCategory: String?, model: AppViewModel) = FormCard(stringResource(R.string.trip_start_title)) {
+private fun StartForm(vehicle: Vehicle, noticed: Long?, lastCategory: String?, model: AppViewModel) = FormCard(stringResource(R.string.trip_start_title)) {
     var odo by rememberSaveable { mutableStateOf(vehicle.odo_value?.toString().orEmpty()) }
-    var at by rememberSaveable { mutableStateOf<Long?>(null) }
+    var at by rememberSaveable { mutableStateOf(noticed) }
     var from by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(lastCategory) }
     var purpose by rememberSaveable { mutableStateOf("") }
@@ -322,9 +369,9 @@ private fun StartForm(vehicle: Vehicle, lastCategory: String?, model: AppViewMod
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EndForm(vehicle: Vehicle, trip: OpenTrip, lastCategory: String?, model: AppViewModel) = FormCard(stringResource(R.string.trip_end_title)) {
+private fun EndForm(vehicle: Vehicle, trip: OpenTrip, noticed: Long?, lastCategory: String?, model: AppViewModel) = FormCard(stringResource(R.string.trip_end_title)) {
     var odo by rememberSaveable { mutableStateOf("") }
-    var at by rememberSaveable { mutableStateOf<Long?>(null) }
+    var at by rememberSaveable { mutableStateOf(noticed) }
     var category by rememberSaveable { mutableStateOf(trip.category ?: lastCategory) }
     var from by rememberSaveable { mutableStateOf(trip.from) }
     var locating by remember { mutableStateOf(false) }

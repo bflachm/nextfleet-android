@@ -238,4 +238,24 @@ class NextFleetTest {
         assertEquals(text, Sticker.read(image, stride, width, height))
         assertNull(Sticker.read(ByteArray(stride * height), stride, width, height))
     }
+
+    @Test
+    fun carAsksOnlyWhatFitsTheTrip() {
+        val golf = Vehicle("v1"); val polo = Vehicle("v2"); val car = "AA:BB:CC:DD:EE:FF"
+        val parked = AppState(vehicles = listOf(golf, polo)).linkCar("v1", car)
+        val driving = parked.copy(openTrips = listOf(OpenTrip("v1", 1, Moment(1, "UTC"))))
+        assertEquals(CarEvent(golf, Prompt.START), parked.carEvent(car, true))
+        assertEquals(CarEvent(golf, null), parked.carEvent(car, false))
+        assertEquals(CarEvent(golf, null), driving.carEvent(car, true))
+        assertEquals(CarEvent(golf, Prompt.END), driving.carEvent(car, false))
+        assertNull(parked.carEvent("11:22:33:44:55:66", true))
+        assertNull(parked.copy(vehicles = listOf(polo)).carEvent(car, true))
+    }
+
+    @Test
+    fun carBelongsToOneVehicle() {
+        val linked = AppState().linkCar("v1", "A").linkCar("v2", "B")
+        assertEquals(mapOf("A" to "v2"), linked.linkCar("v2", "A").cars)
+        assertEquals(mapOf("B" to "v2"), linked.linkCar("v1", null).cars)
+    }
 }

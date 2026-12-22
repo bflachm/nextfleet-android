@@ -1,0 +1,1 @@
+* Reminder to start and end a trip by the car Bluetooth (menu “Car Bluetooth”)

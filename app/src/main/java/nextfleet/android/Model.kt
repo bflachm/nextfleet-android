@@ -84,9 +84,32 @@ data class AppState(
     val openTrips: List<OpenTrip> = emptyList(),
     val outbox: List<Pending> = emptyList(),
     val lastCategory: String? = null,
+    /** Bluetooth-Adresse des Autos → `uuid` des Fahrzeugs. */
+    val cars: Map<String, String> = emptyMap(),
     /** Der Server hat das App-Passwort abgewiesen: neu anmelden, Daten bleiben. */
     val signInExpired: Boolean = false,
 ) {
     val vehicle: Vehicle? get() = vehicles.find { it.uuid == selected }
     val openTrip: OpenTrip? get() = openTrips.find { it.vehicleUuid == selected }
+
+    /** Ein Gerät gehört zu höchstens einem Fahrzeug und umgekehrt; `null` löst die Verknüpfung. */
+    fun linkCar(vehicleUuid: String, address: String?): AppState {
+        val others = cars.filter { (key, value) -> key != address && value != vehicleUuid }
+        return copy(cars = if (address == null) others else others + (address to vehicleUuid))
+    }
+
+    /** Was zu tun ist, wenn sich ein Gerät verbindet oder trennt; `null`, wenn es zu keinem Fahrzeug gehört. */
+    fun carEvent(address: String, connected: Boolean): CarEvent? {
+        val vehicle = vehicles.find { it.uuid == cars[address] } ?: return null
+        val driving = openTrips.any { it.vehicleUuid == vehicle.uuid }
+        return CarEvent(vehicle, if (connected == driving) null else if (connected) Prompt.START else Prompt.END)
+    }
 }
+
+enum class Prompt { START, END }
+
+/** Ohne `prompt` ist nichts zu fragen und eine frühere Mitteilung überholt, etwa nach einem Tankstopp. */
+data class CarEvent(val vehicle: Vehicle, val prompt: Prompt?)
+
+/** Eine angetippte Mitteilung: `at` ist der Zeitpunkt, an dem sich das Auto verbunden oder getrennt hat. */
+data class Notice(val vehicleUuid: String, val prompt: Prompt, val at: Long)

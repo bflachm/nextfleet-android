@@ -1,0 +1,1 @@
+* Erinnerung an Antritt und Ende der Fahrt über das Bluetooth des Autos (Menü «Bluetooth im Auto»)

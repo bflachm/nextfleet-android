@@ -26,6 +26,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val state = repository.state
     val account = repository.account
 
+    private val _notice = MutableStateFlow<Notice?>(null)
+    val notice = _notice.asStateFlow()
+
     private val _refreshing = MutableStateFlow(false)
     val refreshing = _refreshing.asStateFlow()
 
@@ -89,6 +92,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() {
+        _notice.value = null
+        CarNotice.cancelAll(getApplication())
         viewModelScope.launch { repository.signOut() }
     }
 
@@ -137,18 +142,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _messages.trySend(texts(R.string.camera_failed))
     }
 
-    fun startTrip(vehicle: Vehicle, trip: OpenTrip) = repository.update { state ->
-        if (state.openTrips.any { it.vehicleUuid == vehicle.uuid }) state
-        else state.copy(openTrips = state.openTrips + trip)
+    /** Öffnet das Formular zur Mitteilung, falls sie noch zum Stand der Fahrt passt. */
+    fun openNotice(notice: Notice) {
+        val state = state.value
+        val vehicle = state.vehicles.find { it.uuid == notice.vehicleUuid } ?: return
+        select(vehicle)
+        val driving = state.openTrips.any { it.vehicleUuid == vehicle.uuid }
+        _notice.value = notice.takeIf { driving == (it.prompt == Prompt.END) }
     }
 
-    fun discardTrip(trip: OpenTrip) = repository.update { it.copy(openTrips = it.openTrips - trip) }
+    /** Die Frage der Mitteilung ist beantwortet, auch wenn sie nicht angetippt wurde. */
+    private fun answered(vehicleUuid: String) {
+        _notice.value = null
+        CarNotice.cancel(getApplication(), vehicleUuid)
+    }
+
+    fun linkCar(vehicle: Vehicle, address: String?) = repository.update { it.linkCar(vehicle.uuid, address) }
+
+    fun carDenied() {
+        _messages.trySend(texts(R.string.car_denied))
+    }
+
+    fun startTrip(vehicle: Vehicle, trip: OpenTrip) {
+        repository.update { state ->
+            if (state.openTrips.any { it.vehicleUuid == vehicle.uuid }) state
+            else state.copy(openTrips = state.openTrips + trip)
+        }
+        answered(vehicle.uuid)
+    }
+
+    fun discardTrip(trip: OpenTrip) {
+        repository.update { it.copy(openTrips = it.openTrips - trip) }
+        answered(trip.vehicleUuid)
+    }
 
     fun endTrip(vehicle: Vehicle, trip: OpenTrip, odo: Long, ended: Moment, category: String, from: String, to: String, purpose: String) {
         // Ein zweites Tippen, bevor die Anzeige wechselt, darf keine zweite Fahrt erfassen.
         if (trip !in state.value.openTrips) return
         val entry = entries.trip(vehicle, trip, odo, ended, category, from, to, purpose)
         repository.enqueue(entry, odo) { it.copy(openTrips = it.openTrips - trip, lastCategory = category) }
+        answered(vehicle.uuid)
         send(entry, R.string.item_trip)
     }
 

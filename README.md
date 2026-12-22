@@ -12,6 +12,9 @@ Erfasst Fahrten und Tankstopps in der Nextcloud-App [NextFleet](https://apps.nex
 - **Fahrzeug** aus der Liste oder mit dem QR-Aufkleber von NextFleet wählen
   (`…/apps/nextfleet/?vehicle=<uuid>&entry=new`). Die App liest nur die Kennung und öffnet den Link nicht;
   Kamerabilder verlassen das Gerät nicht.
+- **Bluetooth im Auto** (freiwillig): Verbindet oder trennt sich das verknüpfte Gerät, fragt eine
+  Mitteilung nach Antritt oder Ende der Fahrt. Android weckt die App dafür; sie läuft nicht dauernd und
+  sucht nicht selbst nach Geräten. Die Verknüpfung bleibt auf dem Gerät.
 - **Fahrt**: Die API nimmt nur beendete Fahrten an. Der Antritt bleibt deshalb auf dem Gerät, bis
   die Fahrt beendet ist.
 - **Start, Ziel und Tankstelle** (freiwillig): Die App liest den Standort nur, während sie offen ist,

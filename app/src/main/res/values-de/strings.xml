@@ -134,6 +134,17 @@
     <string name="vehicle_selected">%1$s ausgewählt.</string>
     <string name="camera_denied">Kein Zugriff auf die Kamera. Erlauben unter Einstellungen → Apps → NextFleet.</string>
     <string name="camera_failed">Die Kamera lässt sich nicht öffnen.</string>
+    <string name="car_bluetooth">Bluetooth im Auto</string>
+    <string name="car_dialog_title">Bluetooth von %1$s</string>
+    <string name="car_dialog_text">Verbindet oder trennt sich dieses Gerät, erinnert Dich das Handy an Antritt oder Ende der Fahrt.</string>
+    <string name="car_none">Nicht verknüpft</string>
+    <string name="car_no_devices">Keine gekoppelten Geräte gefunden. Ist Bluetooth eingeschaltet und das Auto mit dem Handy gekoppelt?</string>
+    <string name="car_denied">Dafür braucht die App Bluetooth und Mitteilungen. Erlauben unter Einstellungen → Apps → NextFleet.</string>
+    <string name="car_channel">Auto erkannt</string>
+    <string name="car_start_title">Fahrt antreten?</string>
+    <string name="car_start_text">%1$s ist verbunden.</string>
+    <string name="car_end_title">Fahrt beenden?</string>
+    <string name="car_end_text">%1$s ist nicht mehr verbunden.</string>
     <plurals name="lost_entries">
         <item quantity="one">%1$d nicht gesendeter Eintrag</item>
         <item quantity="other">%1$d nicht gesendete Einträge</item>

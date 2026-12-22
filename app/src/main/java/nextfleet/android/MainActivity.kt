@@ -33,8 +33,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Nach einer Drehung liefert Android dieselbe Mitteilung nochmals.
+        if (savedInstanceState == null) CarNotice.read(intent)?.let(model::openNotice)
         enableEdgeToEdge()
         setContent { NextFleetTheme { AppScreen(model, ::openBrowser) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        CarNotice.read(intent)?.let(model::openNotice)
     }
 
     override fun onStart() {

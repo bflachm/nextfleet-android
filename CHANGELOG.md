@@ -2,6 +2,11 @@
 
 Die ersten vier Versionen trugen noch andere Namen, die in Klammern stehen.
 
+## 1.0.0-beta.12 – 2026-12-22
+
+- Fahrzeug mit dem Bluetooth des Autos verknüpfen (Menü «Bluetooth im Auto»). Verbindet oder trennt es
+  sich, erinnert eine Mitteilung an Antritt oder Ende der Fahrt und setzt diesen Zeitpunkt ein.
+
 ## 1.0.0-beta.11 – 2026-12-22
 
 - Handylampe im QR-Scanner ein- und ausschalten.
